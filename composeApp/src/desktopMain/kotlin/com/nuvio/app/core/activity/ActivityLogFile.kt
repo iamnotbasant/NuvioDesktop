@@ -7,38 +7,45 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 /**
- * Desktop file sink for [ActivityLog]: appends every entry to
- * Documents/Nuvio Enhanced/activity-log.txt so the user can open, copy, or
- * send the log without digging through app data. Rotates at ~2 MB.
+ * Desktop file sink for [ActivityLog]: every app session gets its own log
+ * file in Documents/Nuvio Enhanced, named with the session start time
+ * (activity-log-2026-12-28-1910.txt). Only the newest [MAX_SESSION_FILES]
+ * session files are kept; older ones are deleted on startup. One file
+ * therefore always holds exactly one session, so a log handed to anyone
+ * (or any AI) can never be confused with an older session.
  */
 internal object ActivityLogFile {
-    private const val MAX_LOG_BYTES = 2L * 1024L * 1024L
-    private const val SESSION_BANNER_PREFIX = "=== NEW SESSION:"
+    private const val MAX_SESSION_FILES = 5
     private val lock = Any()
 
-    val logFile: File by lazy {
-        val documents = File(System.getProperty("user.home").orEmpty(), "Documents")
-        File(documents, "Nuvio Enhanced/activity-log.txt")
+    private val logDir: File by lazy {
+        File(
+            File(System.getProperty("user.home").orEmpty(), "Documents"),
+            "Nuvio Enhanced",
+        )
+    }
+
+    private val sessionFile: File by lazy {
+        val stamp = LocalDateTime.now()
+            .format(DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm"))
+        File(logDir, "activity-log-$stamp.txt")
     }
 
     fun install() {
+        pruneOldSessionFiles()
         ActivityLog.sink = { line -> append(line) }
         ActivityLog.clearSink = {
             synchronized(lock) {
-                runCatching { logFile.writeText("") }
+                runCatching { sessionFile.writeText("") }
             }
         }
         ActivityLog.fullTextHook = {
-            // Copy only the latest session, so whoever reads the log (the
-            // user or another AI) never acts on an old session's entries.
             runCatching {
-                val text = logFile.takeIf { it.exists() }?.readText().orEmpty()
-                val sessionStart = text.lastIndexOf(SESSION_BANNER_PREFIX)
-                (if (sessionStart >= 0) text.substring(sessionStart) else text)
-                    .takeIf { it.isNotBlank() }
+                sessionFile.takeIf { it.exists() }?.readText()
+                    ?.takeIf { it.isNotBlank() }
             }.getOrNull()
         }
-        val backupFile = File(logFile.parentFile, "settings-backup.json")
+        val backupFile = File(logDir, "settings-backup.json")
         SettingsBackup.writeHook = { content ->
             runCatching {
                 backupFile.parentFile?.mkdirs()
@@ -49,29 +56,30 @@ internal object ActivityLogFile {
         SettingsBackup.readHook = {
             runCatching { backupFile.takeIf { it.exists() }?.readText() }.getOrNull()
         }
-        val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
-        append("")
-        append("=".repeat(72))
-        append(
-            "$SESSION_BANNER_PREFIX $stamp | Nuvio Enhanced " +
-                "${AppVersionConfig.DESKTOP_VERSION_NAME} | " +
-                "Everything ABOVE this line is an OLD session - ignore it. " +
-                "Only entries BELOW are the latest session.",
+        val stamp = LocalDateTime.now()
+            .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
+        ActivityLog.log(
+            "App",
+            "App opened ($stamp, Nuvio Enhanced ${AppVersionConfig.DESKTOP_VERSION_NAME})",
         )
-        append("=".repeat(72))
-        ActivityLog.log("App", "App opened ($stamp)")
+    }
+
+    private fun pruneOldSessionFiles() {
+        runCatching {
+            val files = logDir.listFiles { file ->
+                file.isFile && file.name.startsWith("activity-log") &&
+                    file.name.endsWith(".txt")
+            }?.sortedByDescending { it.lastModified() }.orEmpty()
+            // Keep room for the new session file created by this run.
+            files.drop(MAX_SESSION_FILES - 1).forEach { it.delete() }
+        }
     }
 
     private fun append(line: String) {
         synchronized(lock) {
             runCatching {
-                val file = logFile
+                val file = sessionFile
                 file.parentFile?.mkdirs()
-                if (file.exists() && file.length() > MAX_LOG_BYTES) {
-                    val old = File(file.parentFile, "activity-log-old.txt")
-                    old.delete()
-                    file.renameTo(old)
-                }
                 file.appendText(line + "\n")
             }
         }
