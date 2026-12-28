@@ -81,6 +81,7 @@ actual fun PlatformPlayerSurface(
         NativePlayerSurface(
             sourceUrl = sourceUrl,
             sourceAudioUrl = sourceAudioUrl,
+            streamType = streamType,
             sourceAvailable = sourceAvailable,
             sourceHeaders = sourceHeaders,
             clearKeys = clearKeys,
@@ -117,6 +118,7 @@ actual fun PlatformPlayerSurface(
 private fun NativePlayerSurface(
     sourceUrl: String,
     sourceAudioUrl: String?,
+    streamType: String?,
     sourceAvailable: Boolean,
     sourceHeaders: Map<String, String>,
     clearKeys: String?,
@@ -277,6 +279,7 @@ private fun NativePlayerSurface(
         parallelConnectionsEnabled,
         parallelConnectionCount,
         parallelChunkSizeMb,
+        streamType,
         hostFirstFullSizePaintComplete.value,
         initialPositionMs,
         initialProgressFraction,
@@ -303,6 +306,7 @@ private fun NativePlayerSurface(
             parallelConnectionsEnabled = parallelConnectionsEnabled,
             parallelConnectionCount = parallelConnectionCount,
             parallelChunkSizeMb = parallelChunkSizeMb,
+            streamType = streamType,
             onError = { message -> latestOnError.value(message) },
         )
         initialPositionRequestKey?.let { key ->

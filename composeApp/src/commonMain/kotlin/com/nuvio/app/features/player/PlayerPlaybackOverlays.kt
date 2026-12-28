@@ -104,6 +104,14 @@ internal fun BoxScope.PlayerPlaybackOverlays(
         )
     }
 
+    DesktopNetworkStatusPill(
+        playbackSnapshot = playbackSnapshot,
+        controlsVisible = controlsVisible,
+        modifier = Modifier
+            .align(Alignment.TopCenter)
+            .padding(top = 72.dp),
+    )
+
     P2pLoadingStatus(
         visible = showP2pRebufferStats && errorMessage == null,
         message = p2pRebufferMessage,

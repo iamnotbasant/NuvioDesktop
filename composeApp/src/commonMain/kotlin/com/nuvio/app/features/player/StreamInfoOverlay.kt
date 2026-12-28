@@ -16,6 +16,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -24,7 +25,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
+import com.nuvio.app.features.p2p.formatP2pSpeed
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
@@ -164,6 +167,23 @@ internal fun StreamInfoOverlay(
                     }
                 }
             }
+            val networkStatus by DesktopNetworkStatusRepository.status.collectAsStateWithLifecycle()
+            networkStatus?.let { status ->
+                StreamInfoSection(stringResource(Res.string.stream_info_section_network)) {
+                    StreamInfoRow {
+                        StreamInfoItem(
+                            stringResource(Res.string.stream_info_parallel),
+                            parallelPlaybackStateLabel(status),
+                        )
+                        if (status.parallelState == ParallelPlaybackState.Active) {
+                            StreamInfoItem(
+                                stringResource(Res.string.stream_info_download_speed),
+                                formatP2pSpeed(status.downloadBytesPerSec),
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -280,6 +300,7 @@ internal fun rememberStreamInfoSections(
     audioTrack: AudioTrack?,
     subtitleTrack: SubtitleTrack?,
     addonSubtitle: AddonSubtitle?,
+    bufferedAheadSecs: Long? = null,
 ): List<PlayerControlInfoSection> {
     fun items(vararg pairs: Pair<String, String?>) =
         pairs.mapNotNull { (label, value) -> value?.let { PlayerControlInfoItem(label, it) } }
@@ -346,5 +367,22 @@ internal fun rememberStreamInfoSections(
             ),
         )
     } else null
-    return listOfNotNull(source, video, audio, subtitle)
+    val networkStatus by DesktopNetworkStatusRepository.status.collectAsStateWithLifecycle()
+    val network = networkStatus?.let { status ->
+        PlayerControlInfoSection(
+            title = stringResource(Res.string.stream_info_section_network),
+            items = items(
+                stringResource(Res.string.stream_info_parallel) to parallelPlaybackStateLabel(status),
+                stringResource(Res.string.stream_info_download_speed) to
+                    if (status.parallelState == ParallelPlaybackState.Active) {
+                        formatP2pSpeed(status.downloadBytesPerSec)
+                    } else {
+                        null
+                    },
+                stringResource(Res.string.stream_info_buffered_ahead) to
+                    bufferedAheadSecs?.let { "${it}s" },
+            ),
+        )
+    }
+    return listOfNotNull(source, network, video, audio, subtitle)
 }

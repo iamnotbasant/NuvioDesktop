@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player.desktop
 
+import com.nuvio.app.features.player.ParallelPlaybackState
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -41,6 +42,50 @@ class ParallelStreamProxyTest {
         )
         assertFalse(
             ParallelStreamProxy.isEligible("https://cdn.example.com/movie.mkv", false, "kid:key"),
+        )
+    }
+
+    @Test
+    fun ineligibilityReasonNamesTorrentAndHls() {
+        // Progressive file: parallel can run.
+        assertNull(
+            ParallelStreamProxy.ineligibilityReason("https://cdn.example.com/movie.mkv", false, ""),
+        )
+        // HLS/DASH by extension and by declared stream type.
+        assertEquals(
+            ParallelPlaybackState.HlsOrDash,
+            ParallelStreamProxy.ineligibilityReason("https://cdn.example.com/live.m3u8", false, ""),
+        )
+        assertEquals(
+            ParallelPlaybackState.HlsOrDash,
+            ParallelStreamProxy.ineligibilityReason("https://cdn.example.com/manifest.mpd", false, ""),
+        )
+        assertEquals(
+            ParallelPlaybackState.HlsOrDash,
+            ParallelStreamProxy.ineligibilityReason(
+                "https://cdn.example.com/stream",
+                false,
+                "",
+                streamType = "hls",
+            ),
+        )
+        // Torrent: magnet link and the loopback P2P engine stream.
+        assertEquals(
+            ParallelPlaybackState.TorrentOrLocal,
+            ParallelStreamProxy.ineligibilityReason("magnet:?xt=urn:btih:abc", false, ""),
+        )
+        assertEquals(
+            ParallelPlaybackState.TorrentOrLocal,
+            ParallelStreamProxy.ineligibilityReason("http://127.0.0.1:8080/stream", false, ""),
+        )
+        // Separate audio / DRM and local files are plain unsupported.
+        assertEquals(
+            ParallelPlaybackState.Unsupported,
+            ParallelStreamProxy.ineligibilityReason("https://cdn.example.com/movie.mkv", true, ""),
+        )
+        assertEquals(
+            ParallelPlaybackState.Unsupported,
+            ParallelStreamProxy.ineligibilityReason("file:///home/user/movie.mkv", false, ""),
         )
     }
 }

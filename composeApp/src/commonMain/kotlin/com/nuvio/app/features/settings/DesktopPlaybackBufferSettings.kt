@@ -2,7 +2,10 @@ package com.nuvio.app.features.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.features.player.MAX_DESKTOP_BACK_BUFFER_MB
 import com.nuvio.app.features.player.MAX_DESKTOP_FORWARD_BUFFER_MB
@@ -13,6 +16,11 @@ import com.nuvio.app.features.player.MIN_DESKTOP_FORWARD_BUFFER_MB
 import com.nuvio.app.features.player.MIN_PARALLEL_CHUNK_SIZE_MB
 import com.nuvio.app.features.player.MIN_PARALLEL_CONNECTION_COUNT
 import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.features.player.SLOW_NET_BACK_BUFFER_MB
+import com.nuvio.app.features.player.SLOW_NET_FORWARD_BUFFER_MB
+import com.nuvio.app.features.player.SLOW_NET_PARALLEL_CHUNK_SIZE_MB
+import com.nuvio.app.features.player.SLOW_NET_PARALLEL_CONNECTION_COUNT
+import com.nuvio.app.features.player.SLOW_NET_READAHEAD_SECS
 import com.nuvio.app.features.player.PlayerSettingsUiState
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -34,6 +42,35 @@ internal fun DesktopPlaybackBufferSettings(
             isTablet = isTablet,
         ) {
             SettingsGroup(isTablet = isTablet) {
+                val slowNetApplied = settings.desktopCustomBufferEnabled &&
+                    settings.desktopForwardBufferMb == SLOW_NET_FORWARD_BUFFER_MB &&
+                    settings.desktopBackBufferMb == SLOW_NET_BACK_BUFFER_MB &&
+                    settings.desktopReadaheadSecs == SLOW_NET_READAHEAD_SECS &&
+                    settings.parallelConnectionsEnabled &&
+                    settings.parallelConnectionCount == SLOW_NET_PARALLEL_CONNECTION_COUNT &&
+                    settings.parallelChunkSizeMb == SLOW_NET_PARALLEL_CHUNK_SIZE_MB
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.settings_playback_slow_net_preset),
+                    description = stringResource(Res.string.settings_playback_slow_net_preset_description),
+                    enabled = optionsEnabled,
+                    isTablet = isTablet,
+                    trailingContent = {
+                        Text(
+                            text = stringResource(
+                                if (slowNetApplied) {
+                                    Res.string.settings_playback_slow_net_preset_applied
+                                } else {
+                                    Res.string.settings_playback_slow_net_preset_apply
+                                },
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    },
+                    onClick = PlayerSettingsRepository::applySlowNetPreset,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
                 SettingsSwitchRow(
                     title = stringResource(Res.string.settings_playback_desktop_buffer_custom),
                     description = stringResource(Res.string.settings_playback_desktop_buffer_custom_description),

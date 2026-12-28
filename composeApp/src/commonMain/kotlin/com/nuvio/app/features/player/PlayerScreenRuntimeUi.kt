@@ -312,6 +312,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             audioTrack = audioTracks.firstOrNull { it.index == selectedAudioIndex },
             subtitleTrack = subtitleTracks.firstOrNull { it.index == selectedSubtitleIndex }.takeIf { !useCustomSubtitles },
             addonSubtitle = selectedAddonSubtitle.takeIf { useCustomSubtitles },
+            bufferedAheadSecs = bufferedAheadMs / 1000L,
         )
     } else emptyList()
     val controlChapters = chapters.mapIndexed { index, chapter ->

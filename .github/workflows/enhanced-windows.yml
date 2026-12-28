@@ -114,4 +114,4 @@ jobs:
           $tag = "enhanced-$(Get-Date -Format 'yyyy.MM.dd-HHmm')"
           gh release create $tag $msi.FullName `
             --title "Nuvio Enhanced (Windows)" `
-            --notes "Nuvio Enhanced for Windows: the Nuvio desktop app with Buffer settings and Parallel Connections, installing side by side with the original Nuvio. Unsigned build; Windows SmartScreen may warn on first run."
+            --notes "Nuvio Enhanced for Windows: Buffer settings and Parallel Connections, installing side by side with the original Nuvio. New: Slow Net preset in Settings > Playback > Buffer (one tap: 500 MB forward buffer, 60s read ahead, Parallel on with 4 connections), a live player pill showing whether Parallel is really on for the stream (or buffer only for torrent/HLS), download speed and buffered seconds, and a Network section in stream info. Unsigned build; Windows SmartScreen may warn on first run (More info > Run anyway)."

@@ -22,6 +22,9 @@ import com.nuvio.app.features.player.PlayerEngineController
 import com.nuvio.app.features.player.PlayerMediaInfo
 import com.nuvio.app.features.player.mpvHttpStatusCode
 import com.nuvio.app.features.player.mpvMediaInfo
+import com.nuvio.app.features.player.DesktopNetworkStatus
+import com.nuvio.app.features.player.DesktopNetworkStatusRepository
+import com.nuvio.app.features.player.ParallelPlaybackState
 import com.nuvio.app.features.player.PlayerPlaybackSnapshot
 import com.nuvio.app.features.player.PlayerResizeMode
 import com.nuvio.app.features.player.SUBTITLE_DELAY_MAX_MS
@@ -114,6 +117,11 @@ internal class NativePlayerController(
     @Volatile
     private var pendingSource: PendingSource? = null
     private var parallelProxy: ParallelStreamProxy? = null
+
+    /** Last published network status; snapshot() refreshes its download speed. */
+    @Volatile
+    private var networkStatus: DesktopNetworkStatus? = null
+    private val speedSamples = ArrayDeque<Pair<Long, Long>>()
     @Volatile
     private var fallbackUserAgentHostToRemember: String? = null
     @Volatile
@@ -189,6 +197,7 @@ internal class NativePlayerController(
         parallelChunkSizeMb: Int = 8,
         disableAudio: Boolean = false,
         sourceAudioUrl: String? = null,
+        streamType: String? = null,
         onError: (String?) -> Unit,
     ) {
         val requestedHeaders = DesktopPlaybackUserAgent.withDefaultUserAgent(sourceHeaders)
@@ -221,6 +230,7 @@ internal class NativePlayerController(
                 parallelConnectionCount = parallelConnectionCount,
                 parallelChunkSizeMb = parallelChunkSizeMb,
                 disableAudio = disableAudio,
+                streamType = streamType,
                 onError = onError,
             )
         )
@@ -844,27 +854,63 @@ internal class NativePlayerController(
         NativePlayerBridge.setSpeed(current, next)
     }
 
-    fun snapshot(): PlayerPlaybackSnapshot = readState(PlayerPlaybackSnapshot(isLoading = true)) { current ->
-        val isLoading = NativePlayerBridge.isLoading(current)
-        val isEnded = NativePlayerBridge.isEnded(current)
-        val videoSize = desktopMpvVideoSize { name -> NativePlayerBridge.stringProperty(current, name) }
-        fallbackUserAgentHostToRemember?.let { url ->
-            if (!isLoading && videoSize.width > 0) {
-                fallbackUserAgentHostToRemember = null
-                DesktopPlaybackUserAgent.rememberFallbackUserAgentHost(url)
+    fun snapshot(): PlayerPlaybackSnapshot {
+        publishNetworkSpeed()
+        return readState(PlayerPlaybackSnapshot(isLoading = true)) { current ->
+            val isLoading = NativePlayerBridge.isLoading(current)
+            val isEnded = NativePlayerBridge.isEnded(current)
+            val videoSize = desktopMpvVideoSize { name -> NativePlayerBridge.stringProperty(current, name) }
+            fallbackUserAgentHostToRemember?.let { url ->
+                if (!isLoading && videoSize.width > 0) {
+                    fallbackUserAgentHostToRemember = null
+                    DesktopPlaybackUserAgent.rememberFallbackUserAgentHost(url)
+                }
             }
+            PlayerPlaybackSnapshot(
+                isLoading = isLoading,
+                isPlaying = !NativePlayerBridge.isPaused(current) && !isLoading && !isEnded,
+                isEnded = isEnded,
+                durationMs = NativePlayerBridge.durationMs(current),
+                positionMs = NativePlayerBridge.positionMs(current),
+                bufferedPositionMs = NativePlayerBridge.bufferedPositionMs(current),
+                playbackSpeed = NativePlayerBridge.speed(current),
+                videoWidth = videoSize.width,
+                videoHeight = videoSize.height,
+            )
         }
-        PlayerPlaybackSnapshot(
-            isLoading = isLoading,
-            isPlaying = !NativePlayerBridge.isPaused(current) && !isLoading && !isEnded,
-            isEnded = isEnded,
-            durationMs = NativePlayerBridge.durationMs(current),
-            positionMs = NativePlayerBridge.positionMs(current),
-            bufferedPositionMs = NativePlayerBridge.bufferedPositionMs(current),
-            playbackSpeed = NativePlayerBridge.speed(current),
-            videoWidth = videoSize.width,
-            videoHeight = videoSize.height,
-        )
+    }
+
+    /**
+     * Turns the proxy's fetched-byte counter into a download speed over a
+     * trailing two-second window and republishes the network status. Called
+     * from the 250 ms snapshot poll, so the pill and stream info stay live.
+     */
+    private fun publishNetworkSpeed() {
+        val base = networkStatus ?: return
+        if (base.parallelState != ParallelPlaybackState.Active) return
+        val proxy = synchronized(lifecycleLock) { parallelProxy } ?: return
+        val nowMs = System.currentTimeMillis()
+        val fetched = proxy.fetchedBytes()
+        val speed = synchronized(speedSamples) {
+            speedSamples.addLast(nowMs to fetched)
+            while (speedSamples.size > 1 && nowMs - speedSamples.first().first > 2_000L) {
+                speedSamples.removeFirst()
+            }
+            val (firstMs, firstBytes) = speedSamples.first()
+            val elapsedMs = nowMs - firstMs
+            if (elapsedMs <= 0L) 0L else (fetched - firstBytes).coerceAtLeast(0L) * 1000L / elapsedMs
+        }
+        if (speed != base.downloadBytesPerSec) {
+            val updated = base.copy(downloadBytesPerSec = speed)
+            networkStatus = updated
+            DesktopNetworkStatusRepository.publish(updated)
+        }
+    }
+
+    private fun publishNetworkStatus(status: DesktopNetworkStatus?) {
+        networkStatus = status
+        synchronized(speedSamples) { speedSamples.clear() }
+        DesktopNetworkStatusRepository.publish(status)
     }
 
     private inline fun <T> readState(fallback: T, read: (Long) -> T): T = synchronized(stateReadLock) {
@@ -1002,6 +1048,7 @@ internal class NativePlayerController(
         }
         if (!accepted) return
         host.onPeerReady = null
+        publishNetworkStatus(null)
         closeParallelProxy()
         disposePlayerHandle()
     }
@@ -1024,24 +1071,45 @@ internal class NativePlayerController(
         resolvedSource: String,
     ): Pair<String, List<String>> {
         closeParallelProxy()
-        if (!pending.parallelConnectionsEnabled ||
-            !ParallelStreamProxy.isEligible(
-                sourceUrl = pending.sourceUrl,
-                hasSeparateAudio = pending.sourceAudioUrl != null,
-                lavfOptions = pending.lavfOptions,
-            )
-        ) {
+        // Say what Parallel is really doing for this stream. Torrent and
+        // HLS/DASH can never use it, so that reason wins even when the
+        // setting is off: it tells the user the buffer is what helps there.
+        val ineligibleReason = ParallelStreamProxy.ineligibilityReason(
+            sourceUrl = pending.sourceUrl,
+            hasSeparateAudio = pending.sourceAudioUrl != null,
+            lavfOptions = pending.lavfOptions,
+            streamType = pending.streamType,
+        )
+        if (ineligibleReason != null) {
+            publishNetworkStatus(DesktopNetworkStatus(parallelState = ineligibleReason))
             return resolvedSource to pending.headerLines
         }
+        if (!pending.parallelConnectionsEnabled) {
+            publishNetworkStatus(DesktopNetworkStatus(parallelState = ParallelPlaybackState.Off))
+            return resolvedSource to pending.headerLines
+        }
+        publishNetworkStatus(DesktopNetworkStatus(parallelState = ParallelPlaybackState.Checking))
         val proxy = ParallelStreamProxy.start(
             sourceUrl = pending.sourceUrl,
             headers = pending.headerLines.toHeaderMap(),
             connectionCount = pending.parallelConnectionCount,
             chunkSizeMb = pending.parallelChunkSizeMb,
-        ) ?: return resolvedSource to pending.headerLines
+        )
+        if (proxy == null) {
+            publishNetworkStatus(
+                DesktopNetworkStatus(parallelState = ParallelPlaybackState.ServerNoRange),
+            )
+            return resolvedSource to pending.headerLines
+        }
         synchronized(lifecycleLock) {
             parallelProxy = proxy
         }
+        publishNetworkStatus(
+            DesktopNetworkStatus(
+                parallelState = ParallelPlaybackState.Active,
+                connectionCount = pending.parallelConnectionCount,
+            ),
+        )
         log.d {
             "parallel connections on: ${pending.parallelConnectionCount} connections, " +
                 "${pending.parallelChunkSizeMb} MB chunks"
@@ -1057,6 +1125,7 @@ internal class NativePlayerController(
     }
 
     private fun invalidateForRelease() {
+        publishNetworkStatus(null)
         closeParallelProxy()
         cancelPendingAttachment()
         host.onCursorActivity = null
@@ -1540,6 +1609,7 @@ private data class PendingSource(
     val parallelConnectionCount: Int = 4,
     val parallelChunkSizeMb: Int = 8,
     val disableAudio: Boolean = false,
+    val streamType: String? = null,
     val onError: (String?) -> Unit,
 )
 

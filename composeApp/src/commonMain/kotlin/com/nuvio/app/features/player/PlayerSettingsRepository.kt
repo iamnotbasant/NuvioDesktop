@@ -50,6 +50,16 @@ internal const val DEFAULT_PARALLEL_CHUNK_SIZE_MB = 8
 internal const val MIN_PARALLEL_CHUNK_SIZE_MB = 1
 internal const val MAX_PARALLEL_CHUNK_SIZE_MB = 16
 
+// Slow Net preset: one tap turns the custom buffer and parallel connections on
+// with values tuned for a slow, jittery line on an 8 GB laptop. The forward
+// buffer is large enough to ride out stalls without eating all the RAM, and
+// 4 MB chunks keep seeks and restarts cheap when the line drops.
+internal const val SLOW_NET_FORWARD_BUFFER_MB = 500
+internal const val SLOW_NET_BACK_BUFFER_MB = 50
+internal const val SLOW_NET_READAHEAD_SECS = 60
+internal const val SLOW_NET_PARALLEL_CONNECTION_COUNT = 4
+internal const val SLOW_NET_PARALLEL_CHUNK_SIZE_MB = 4
+
 data class PlayerSettingsUiState(
     val useLegacyPlayerLayout: Boolean = false,
     val showLoadingOverlay: Boolean = true,
@@ -1209,6 +1219,26 @@ object PlayerSettingsRepository {
         parallelChunkSizeMb = coerced
         publish()
         PlayerSettingsStorage.saveParallelChunkSizeMb(coerced)
+    }
+
+    /** Applies the Slow Net preset: custom buffer + parallel connections, tuned values. */
+    fun applySlowNetPreset() {
+        ensureLoaded()
+        desktopCustomBufferEnabled = true
+        desktopForwardBufferMb = SLOW_NET_FORWARD_BUFFER_MB
+        desktopBackBufferMb = SLOW_NET_BACK_BUFFER_MB
+        desktopReadaheadSecs = SLOW_NET_READAHEAD_SECS
+        parallelConnectionsEnabled = true
+        parallelConnectionCount = SLOW_NET_PARALLEL_CONNECTION_COUNT
+        parallelChunkSizeMb = SLOW_NET_PARALLEL_CHUNK_SIZE_MB
+        publish()
+        PlayerSettingsStorage.saveDesktopCustomBufferEnabled(true)
+        PlayerSettingsStorage.saveDesktopForwardBufferMb(SLOW_NET_FORWARD_BUFFER_MB)
+        PlayerSettingsStorage.saveDesktopBackBufferMb(SLOW_NET_BACK_BUFFER_MB)
+        PlayerSettingsStorage.saveDesktopReadaheadSecs(SLOW_NET_READAHEAD_SECS)
+        PlayerSettingsStorage.saveParallelConnectionsEnabled(true)
+        PlayerSettingsStorage.saveParallelConnectionCount(SLOW_NET_PARALLEL_CONNECTION_COUNT)
+        PlayerSettingsStorage.saveParallelChunkSizeMb(SLOW_NET_PARALLEL_CHUNK_SIZE_MB)
     }
 
     fun setVodCacheEnabled(enabled: Boolean) {

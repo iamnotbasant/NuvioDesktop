@@ -1,6 +1,7 @@
 package com.nuvio.app.features.player.desktop
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.features.player.ParallelPlaybackState
 import okhttp3.ConnectionPool
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
@@ -19,6 +20,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Parallel-connections playback for progressive streams, the desktop counterpart of
@@ -45,6 +47,11 @@ internal class ParallelStreamProxy private constructor(
     private val log = Logger.withTag("ParallelStreamProxy")
     private val token = UUID.randomUUID().toString().replace("-", "")
     private val closed = AtomicBoolean(false)
+
+    /** Total upstream bytes fetched so far; the player turns this into a speed. */
+    private val fetchedBytesTotal = AtomicLong(0L)
+
+    fun fetchedBytes(): Long = fetchedBytesTotal.get()
     private val client = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
@@ -229,6 +236,7 @@ internal class ParallelStreamProxy private constructor(
                     if (bytes.size < expected && endInclusive < totalBytes - 1) {
                         throw IOException("Upstream chunk truncated: ${bytes.size}/$expected bytes")
                     }
+                    fetchedBytesTotal.addAndGet(bytes.size.toLong())
                     return bytes
                 }
             } catch (error: IOException) {
@@ -254,21 +262,51 @@ internal class ParallelStreamProxy private constructor(
         private val KNOWN_EXTENSIONS = setOf("mkv", "mp4", "m4v", "avi", "mov", "webm", "ts", "m2ts", "wmv", "flv")
 
         /**
-         * Whether parallel fetching can apply to this source at all. HLS/DASH already
-         * segment their downloads, DRM streams must go through the demuxer untouched,
-         * separate-audio sources are handed to MPV as a composite, and loopback
-         * sources (P2P/Usenet engines) are already local.
+         * Why parallel fetching cannot apply to this source, or null when it can.
+         * HLS/DASH already segment their downloads, torrent/P2P and Usenet
+         * engines serve from loopback and are already local, DRM streams must
+         * go through the demuxer untouched, and separate-audio sources are
+         * handed to MPV as a composite. The player shows this reason so the
+         * user can tell "Parallel is on" apart from "buffer only".
          */
-        fun isEligible(sourceUrl: String, hasSeparateAudio: Boolean, lavfOptions: String): Boolean {
-            if (hasSeparateAudio || lavfOptions.isNotEmpty()) return false
-            val uri = runCatching { URI(sourceUrl) }.getOrNull() ?: return false
-            if (uri.scheme?.lowercase() !in setOf("http", "https")) return false
-            val host = uri.host?.lowercase() ?: return false
-            if (host == "localhost" || host == "127.0.0.1" || host == "::1") return false
+        fun ineligibilityReason(
+            sourceUrl: String,
+            hasSeparateAudio: Boolean,
+            lavfOptions: String,
+            streamType: String? = null,
+        ): ParallelPlaybackState? {
+            val type = streamType?.trim()?.lowercase()
+            if (type == "hls" || type == "dash") return ParallelPlaybackState.HlsOrDash
+            val lowerUrl = sourceUrl.trim().lowercase()
+            if (lowerUrl.startsWith("magnet:") || lowerUrl.startsWith("torrent://")) {
+                return ParallelPlaybackState.TorrentOrLocal
+            }
+            val uri = runCatching { URI(sourceUrl) }.getOrNull()
+                ?: return ParallelPlaybackState.Unsupported
             val path = uri.path.orEmpty().lowercase()
-            if (path.endsWith(".m3u8") || path.endsWith(".mpd")) return false
-            return true
+            if (path.endsWith(".m3u8") || path.endsWith(".mpd")) {
+                return ParallelPlaybackState.HlsOrDash
+            }
+            val host = uri.host?.lowercase()
+            if (host == "localhost" || host == "127.0.0.1" || host == "::1") {
+                return ParallelPlaybackState.TorrentOrLocal
+            }
+            if (hasSeparateAudio || lavfOptions.isNotEmpty()) {
+                return ParallelPlaybackState.Unsupported
+            }
+            if (uri.scheme?.lowercase() !in setOf("http", "https") || host == null) {
+                return ParallelPlaybackState.Unsupported
+            }
+            return null
         }
+
+        /** Whether parallel fetching can apply to this source at all. */
+        fun isEligible(
+            sourceUrl: String,
+            hasSeparateAudio: Boolean,
+            lavfOptions: String,
+            streamType: String? = null,
+        ): Boolean = ineligibilityReason(sourceUrl, hasSeparateAudio, lavfOptions, streamType) == null
 
         /**
          * Probes the stream for range support and total size, then starts serving.
