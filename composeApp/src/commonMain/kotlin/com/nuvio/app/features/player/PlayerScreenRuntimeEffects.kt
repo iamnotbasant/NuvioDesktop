@@ -48,6 +48,7 @@ import com.nuvio.app.features.streams.BingeGroupCacheRepository
 import com.nuvio.app.features.streams.StreamLinkCacheRepository
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
+import com.nuvio.app.features.streams.SourceSpeedTest
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.features.streams.hasLikelyExpiringPlaybackCredentials
 import com.nuvio.app.features.tracking.TrackingScrobbleAction
@@ -534,6 +535,7 @@ private fun PlayerScreenRuntime.BindSlowSourceAutoSwitchEffect() {
                     stream.streamLabel !in triedSourceLabels &&
                     stream.playableDirectUrl != null
             }
+            .sortedByDescending { SourceSpeedTest.speedByLabel[it.streamLabel] ?: -1L }
         val next = candidates.firstOrNull() ?: run {
             ActivityLog.log("Player", "Buffering 25s+ but no other 1080p source to switch to")
             return@LaunchedEffect

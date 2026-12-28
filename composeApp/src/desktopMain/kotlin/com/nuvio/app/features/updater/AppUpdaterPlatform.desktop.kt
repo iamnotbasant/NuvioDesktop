@@ -50,18 +50,19 @@ actual object AppUpdaterPlatform {
     // A Flatpak cannot install anything for itself: the sandbox has no write
     // access to /app and the manifest grants no talk-name for the host Flatpak
     // service, so the update belongs to the user's store, not to this dialog.
-    // Nuvio Enhanced is a side-by-side build: the official updater would replace
-    // it with the original Nuvio and lose the Buffer & Parallel features, so
-    // in-app updates are disabled in this build.
+    // Nuvio Enhanced checks its own fork's releases, never the official
+    // ones, so an update can never replace it with the original Nuvio and
+    // lose the Buffer & Parallel features. Windows only: that is the only
+    // platform this fork publishes builds for.
     actual val isSupported: Boolean
-        get() = false
+        get() = currentOs == DesktopUpdaterOs.WINDOWS
 
     actual val releaseSource: AppUpdateReleaseSource = AppUpdateReleaseSource(
-        owner = "NuvioMedia",
+        owner = "iamnotbasant",
         repo = "NuvioDesktop",
         channelBranch = null,
         includePrereleases = true,
-        userAgent = "NuvioDesktop",
+        userAgent = "NuvioEnhanced",
     )
 
     actual val assetSelector: AppUpdateAssetSelector

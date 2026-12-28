@@ -8,6 +8,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
@@ -15,6 +19,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import com.nuvio.app.core.activity.ActivityLog
 import com.nuvio.app.features.player.MAX_DESKTOP_BACK_BUFFER_MB
 import com.nuvio.app.features.player.MAX_DESKTOP_FORWARD_BUFFER_MB
@@ -162,6 +167,48 @@ internal fun DesktopPlaybackBufferSettings(
                         onValueChange = PlayerSettingsRepository::setParallelChunkSizeMb,
                     )
                 }
+            }
+        }
+
+        SettingsSection(
+            title = stringResource(Res.string.settings_backup),
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                var backupStatus by remember { mutableStateOf<String?>(null) }
+                val backupScope = rememberCoroutineScope()
+                val savedLabel = stringResource(Res.string.settings_backup_saved)
+                val restoredLabel = stringResource(Res.string.settings_backup_restored)
+                val failedLabel = stringResource(Res.string.settings_backup_failed)
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.settings_backup_save),
+                    description = stringResource(Res.string.settings_backup_description),
+                    isTablet = isTablet,
+                    trailingContent = {
+                        backupStatus?.let { status ->
+                            Text(
+                                text = status,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    },
+                    onClick = {
+                        backupStatus = if (SettingsBackup.exportToFile()) savedLabel else failedLabel
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.settings_backup_restore),
+                    description = null,
+                    isTablet = isTablet,
+                    onClick = {
+                        backupScope.launch {
+                            backupStatus = if (SettingsBackup.importFromFile()) restoredLabel else failedLabel
+                        }
+                    },
+                )
             }
         }
 

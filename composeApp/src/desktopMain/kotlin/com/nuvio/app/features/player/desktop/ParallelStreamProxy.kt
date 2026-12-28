@@ -18,6 +18,8 @@ import java.util.UUID
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
+import java.util.concurrent.TimeUnit as JavaTimeUnit
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
@@ -198,8 +200,20 @@ internal class ParallelStreamProxy private constructor(
                     pending[chunkIndex] = executor.submit(Callable { fetchChunk(chunkIndex) })
                     nextChunkToFetch++
                 }
-                val bytes = pending.remove(currentChunk)?.get()
-                    ?: fetchChunk(currentChunk)
+                val pendingChunk = pending.remove(currentChunk)
+                val bytes = if (pendingChunk != null) {
+                    try {
+                        pendingChunk.get(SLOW_CHUNK_TIMEOUT_MS, JavaTimeUnit.MILLISECONDS)
+                    } catch (timeout: TimeoutException) {
+                        // One slow connection must not stall playback: cancel it
+                        // and fetch this chunk as two halves in parallel.
+                        pendingChunk.cancel(true)
+                        log.i { "chunk $currentChunk slow, splitting into halves" }
+                        fetchChunkSplit(currentChunk, executor)
+                    }
+                } else {
+                    fetchChunk(currentChunk)
+                }
                 val chunkStart = currentChunk * chunkBytes
                 val from = (position - chunkStart).toInt()
                 val to = minOf(bytes.size.toLong(), endInclusive - chunkStart + 1).toInt()
@@ -214,9 +228,25 @@ internal class ParallelStreamProxy private constructor(
         }
     }
 
+    private fun fetchChunkSplit(
+        chunkIndex: Long,
+        executor: java.util.concurrent.ExecutorService,
+    ): ByteArray {
+        val start = chunkIndex * chunkBytes
+        val endInclusive = minOf(start + chunkBytes - 1, totalBytes - 1)
+        val mid = start + (endInclusive - start) / 2
+        val first = executor.submit(Callable { fetchRange(start, mid) })
+        val second = executor.submit(Callable { fetchRange(mid + 1, endInclusive) })
+        return first.get() + second.get()
+    }
+
     private fun fetchChunk(chunkIndex: Long): ByteArray {
         val start = chunkIndex * chunkBytes
         val endInclusive = minOf(start + chunkBytes - 1, totalBytes - 1)
+        return fetchRange(start, endInclusive)
+    }
+
+    private fun fetchRange(start: Long, endInclusive: Long): ByteArray {
         var lastError: IOException? = null
         repeat(2) { attempt ->
             try {
@@ -258,6 +288,7 @@ internal class ParallelStreamProxy private constructor(
 
     companion object {
         private const val MAX_WINDOW_BYTES = 64L * 1024 * 1024
+        private const val SLOW_CHUNK_TIMEOUT_MS = 6_000L
         private val SKIPPED_HEADERS = setOf("host", "range", "connection", "accept-encoding", "content-length")
         private val KNOWN_EXTENSIONS = setOf("mkv", "mp4", "m4v", "avi", "mov", "webm", "ts", "m2ts", "wmv", "flv")
 

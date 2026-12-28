@@ -1,5 +1,6 @@
 package com.nuvio.app.core.activity
 
+import com.nuvio.app.features.settings.SettingsBackup
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -24,6 +25,17 @@ internal object ActivityLogFile {
             synchronized(lock) {
                 runCatching { logFile.writeText("") }
             }
+        }
+        val backupFile = File(logFile.parentFile, "settings-backup.json")
+        SettingsBackup.writeHook = { content ->
+            runCatching {
+                backupFile.parentFile?.mkdirs()
+                backupFile.writeText(content)
+                true
+            }.getOrDefault(false)
+        }
+        SettingsBackup.readHook = {
+            runCatching { backupFile.takeIf { it.exists() }?.readText() }.getOrNull()
         }
         val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
         ActivityLog.log("App", "App opened ($stamp)")

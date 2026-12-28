@@ -118,7 +118,8 @@ jobs:
         run: |
           $msi = Get-ChildItem "composeApp\build\compose\release-msis\*.msi" | Select-Object -First 1
           if (-not $msi) { throw "MSI not found" }
-          $tag = "enhanced-$(Get-Date -Format 'yyyy.MM.dd-HHmm')"
+          $version = (Select-String -Path "composeApp\Configuration\DesktopVersion.properties" -Pattern "^VERSION_NAME=(.+)$").Matches[0].Groups[1].Value.Trim()
+          $tag = "v$version"
           gh release create $tag $msi.FullName `
-            --title "Nuvio Enhanced (Windows)" `
-            --notes "Nuvio Enhanced for Windows: Buffer settings and Parallel Connections, installing side by side with the original Nuvio. Sign-in/sync fixed (official backend config now built in). New: Slow Net preset in Settings > Playback > Buffer (one tap: 500 MB forward buffer, 60s read ahead, Parallel on with 4 connections), a tiny top-right player pill (hover/loading/pause) with just download speed and buffered seconds, a Network section in stream info, and a detailed Activity log (Settings > Media > Buffer and cache, also Documents/Nuvio Enhanced/activity-log.txt) recording sign-in, profile, tabs/screens, search and scrolling, title/stream loading times, addon install/remove, buffer/parallel setting changes, the stream picked, Parallel state, playback start time, buffering stalls, seeks and playback-speed changes. Unsigned build; Windows SmartScreen may warn on first run (More info > Run anyway)."
+            --title "Nuvio Enhanced $version (Windows)" `
+            --notes "Nuvio Enhanced $version for Windows: Buffer settings and Parallel Connections, side by side with the original Nuvio. Slow Net preset tuned for 1080p (1 GB forward buffer, 120s read ahead, 8 parallel connections), tiny speed pill in the player corner, detailed Activity log with every source listed and the ticked one marked, source speed test, auto-switch to the next 1080p source on long buffering, settings backup, and in-app update checks against this fork. Unsigned build; Windows SmartScreen may warn on first run (More info > Run anyway)."

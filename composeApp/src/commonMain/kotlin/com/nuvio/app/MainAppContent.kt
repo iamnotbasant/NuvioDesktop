@@ -184,6 +184,7 @@ import com.nuvio.app.features.streams.PlaybackAvailability
 import com.nuvio.app.features.streams.rememberPlaybackAvailability
 import com.nuvio.app.features.streams.StreamLaunchStore
 import com.nuvio.app.features.search.SearchRepository
+import com.nuvio.app.features.streams.SourceSpeedTest
 import com.nuvio.app.features.streams.StreamsRepository
 import com.nuvio.app.features.tracking.RewatchPromptHost
 import com.nuvio.app.features.tracking.TrackingLibraryTab
@@ -469,6 +470,8 @@ internal fun MainAppContent(
                             )
                         }
                     }
+                    val allStreams = state.groups.flatMap { it.streams }
+                    coroutineScope.launch { SourceSpeedTest.probeTop1080Sources(allStreams) }
                 }
                 streamsWasLoading = state.isAnyLoading
             }
