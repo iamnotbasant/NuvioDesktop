@@ -17,7 +17,7 @@ import kotlin.time.TimeSource
  * never land in the log.
  */
 object ActivityLog {
-    private const val MAX_ENTRIES = 1000
+    private const val MAX_ENTRIES = 5000
     private const val MAX_MESSAGE_CHARS = 240
 
     private val origin = TimeSource.Monotonic.markNow()
@@ -87,7 +87,13 @@ object ActivityLog {
         log("Log", "Activity log cleared")
     }
 
-    fun asText(): String = _entries.value.joinToString("\n")
+    /** Desktop installs this to return the whole log file, not just memory. */
+    @Volatile
+    var fullTextHook: (() -> String?)? = null
+
+    fun asText(): String =
+        fullTextHook?.invoke()?.takeIf { it.isNotBlank() }
+            ?: _entries.value.joinToString("\n")
 }
 
 private val ACTIVITY_URL_REGEX = Regex("""https?://\S+""", RegexOption.IGNORE_CASE)

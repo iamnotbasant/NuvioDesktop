@@ -248,7 +248,7 @@ internal fun DesktopPlaybackBufferSettings(
                         text = if (activityEntries.isEmpty()) {
                             stringResource(Res.string.settings_activity_log_empty)
                         } else {
-                            activityEntries.takeLast(80).joinToString("\n")
+                            activityEntries.takeLast(300).joinToString("\n")
                         },
                         style = MaterialTheme.typography.bodySmall,
                         fontFamily = FontFamily.Monospace,

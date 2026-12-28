@@ -26,6 +26,15 @@ internal object ActivityLogFile {
                 runCatching { logFile.writeText("") }
             }
         }
+        ActivityLog.fullTextHook = {
+            runCatching {
+                val old = File(logFile.parentFile, "activity-log-old.txt")
+                listOf(old, logFile)
+                    .filter { it.exists() }
+                    .joinToString("\n") { it.readText() }
+                    .takeIf { it.isNotBlank() }
+            }.getOrNull()
+        }
         val backupFile = File(logFile.parentFile, "settings-backup.json")
         SettingsBackup.writeHook = { content ->
             runCatching {
