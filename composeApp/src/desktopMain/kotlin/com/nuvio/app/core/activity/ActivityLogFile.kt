@@ -1,5 +1,6 @@
 package com.nuvio.app.core.activity
 
+import com.nuvio.app.core.build.AppVersionConfig
 import com.nuvio.app.features.settings.SettingsBackup
 import java.io.File
 import java.time.LocalDateTime
@@ -12,6 +13,7 @@ import java.time.format.DateTimeFormatter
  */
 internal object ActivityLogFile {
     private const val MAX_LOG_BYTES = 2L * 1024L * 1024L
+    private const val SESSION_BANNER_PREFIX = "=== NEW SESSION:"
     private val lock = Any()
 
     val logFile: File by lazy {
@@ -27,11 +29,12 @@ internal object ActivityLogFile {
             }
         }
         ActivityLog.fullTextHook = {
+            // Copy only the latest session, so whoever reads the log (the
+            // user or another AI) never acts on an old session's entries.
             runCatching {
-                val old = File(logFile.parentFile, "activity-log-old.txt")
-                listOf(old, logFile)
-                    .filter { it.exists() }
-                    .joinToString("\n") { it.readText() }
+                val text = logFile.takeIf { it.exists() }?.readText().orEmpty()
+                val sessionStart = text.lastIndexOf(SESSION_BANNER_PREFIX)
+                (if (sessionStart >= 0) text.substring(sessionStart) else text)
                     .takeIf { it.isNotBlank() }
             }.getOrNull()
         }
@@ -47,6 +50,15 @@ internal object ActivityLogFile {
             runCatching { backupFile.takeIf { it.exists() }?.readText() }.getOrNull()
         }
         val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
+        append("")
+        append("=".repeat(72))
+        append(
+            "$SESSION_BANNER_PREFIX $stamp | Nuvio Enhanced " +
+                "${AppVersionConfig.DESKTOP_VERSION_NAME} | " +
+                "Everything ABOVE this line is an OLD session - ignore it. " +
+                "Only entries BELOW are the latest session.",
+        )
+        append("=".repeat(72))
         ActivityLog.log("App", "App opened ($stamp)")
     }
 
