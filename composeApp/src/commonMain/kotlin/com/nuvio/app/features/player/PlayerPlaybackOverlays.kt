@@ -10,11 +10,17 @@ import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.activity.ActivityLog
+import com.nuvio.app.core.activity.formatDurationMs
 import com.nuvio.app.features.p2p.P2pLoadingStatus
 import com.nuvio.app.features.player.skip.NextEpisodeCard
 import com.nuvio.app.features.player.skip.NextEpisodeInfo
@@ -70,6 +76,62 @@ internal fun BoxScope.PlayerPlaybackOverlays(
     onPlayWithoutAudio: (() -> Unit)? = null,
     onDismissError: () -> Unit,
 ) {
+
+    // Activity log: playback start time and buffering stalls, so a slow
+    // "Starting stream..." shows up as a number instead of a feeling.
+    var activityWasLoading by remember(title) { mutableStateOf(false) }
+    var activityWasPlaying by remember(title) { mutableStateOf(false) }
+    var activityStallStartedAtMs by remember(title) { mutableStateOf<Long?>(null) }
+    var activityFirstPlayLogged by remember(title) { mutableStateOf(false) }
+    LaunchedEffect(
+        playbackSnapshot.isLoading,
+        playbackSnapshot.isPlaying,
+        playbackSnapshot.isEnded,
+        errorMessage,
+        title,
+    ) {
+        val loading = playbackSnapshot.isLoading
+        val playing = playbackSnapshot.isPlaying
+        if (loading && !activityWasLoading) {
+            if (activityFirstPlayLogged) {
+                activityStallStartedAtMs = ActivityLog.nowMs()
+                ActivityLog.log("Player", "Buffering started for '$title'")
+            } else {
+                ActivityLog.log("Player", "Loading stream for '$title' (Starting stream...)")
+            }
+        }
+        if (playing && !activityWasPlaying) {
+            if (!activityFirstPlayLogged) {
+                activityFirstPlayLogged = true
+                val startMs = ActivityLog.consumeStreamStartMs()
+                ActivityLog.log(
+                    "Player",
+                    "Playback started for '$title'" +
+                        (startMs?.let { " (${formatDurationMs(it)} after picking the stream)" } ?: ""),
+                )
+            } else {
+                val stallStart = activityStallStartedAtMs
+                if (stallStart != null) {
+                    activityStallStartedAtMs = null
+                    ActivityLog.logTimed("Player", "Buffering ended, playing again", stallStart)
+                } else {
+                    ActivityLog.log("Player", "Resumed '$title'")
+                }
+            }
+        }
+        if (!playing && activityWasPlaying && !loading && !playbackSnapshot.isEnded) {
+            ActivityLog.log("Player", "Paused '$title'")
+        }
+        if (playbackSnapshot.isEnded) {
+            ActivityLog.log("Player", "Finished '$title'")
+        }
+        if (!errorMessage.isNullOrBlank()) {
+            ActivityLog.log("Player", "Playback error for '$title': $errorMessage")
+        }
+        activityWasLoading = loading
+        activityWasPlaying = playing
+    }
+
     AnimatedVisibility(
         visible = playerControlsLocked && lockedOverlayVisible,
         enter = fadeIn(),
@@ -108,8 +170,8 @@ internal fun BoxScope.PlayerPlaybackOverlays(
         playbackSnapshot = playbackSnapshot,
         controlsVisible = controlsVisible,
         modifier = Modifier
-            .align(Alignment.TopCenter)
-            .padding(top = 72.dp),
+            .align(Alignment.TopEnd)
+            .padding(top = 72.dp, end = 16.dp),
     )
 
     P2pLoadingStatus(

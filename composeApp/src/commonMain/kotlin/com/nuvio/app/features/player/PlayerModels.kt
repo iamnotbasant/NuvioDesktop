@@ -1,6 +1,7 @@
 package com.nuvio.app.features.player
 
 import androidx.compose.runtime.Composable
+import com.nuvio.app.core.activity.ActivityLog
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.player_ios_hardware_decoder_off
 import nuvio.composeapp.generated.resources.player_android_libmpv_output_gpu_desc
@@ -89,6 +90,15 @@ object PlayerLaunchStore {
         val launchId = nextLaunchId++
         launches[launchId] = LaunchEntry(launch)
         prune()
+        ActivityLog.markStreamSelected()
+        ActivityLog.log(
+            "Stream",
+            "Picked stream for '${launch.title}' from ${launch.providerName}: " +
+                "${launch.streamTitle}" +
+                (launch.streamType?.let { " [$it]" } ?: "") +
+                (if (launch.sourceAutoSelected) " (auto-picked)" else " (picked by hand)") +
+                (if (launch.sourceFromLinkCache) " (reused last link)" else ""),
+        )
         return launchId
     }
 

@@ -1,0 +1,46 @@
+package com.nuvio.app.core.activity
+
+import java.io.File
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+
+/**
+ * Desktop file sink for [ActivityLog]: appends every entry to
+ * Documents/Nuvio Enhanced/activity-log.txt so the user can open, copy, or
+ * send the log without digging through app data. Rotates at ~2 MB.
+ */
+internal object ActivityLogFile {
+    private const val MAX_LOG_BYTES = 2L * 1024L * 1024L
+    private val lock = Any()
+
+    val logFile: File by lazy {
+        val documents = File(System.getProperty("user.home").orEmpty(), "Documents")
+        File(documents, "Nuvio Enhanced/activity-log.txt")
+    }
+
+    fun install() {
+        ActivityLog.sink = { line -> append(line) }
+        ActivityLog.clearSink = {
+            synchronized(lock) {
+                runCatching { logFile.writeText("") }
+            }
+        }
+        val stamp = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))
+        ActivityLog.log("App", "App opened ($stamp)")
+    }
+
+    private fun append(line: String) {
+        synchronized(lock) {
+            runCatching {
+                val file = logFile
+                file.parentFile?.mkdirs()
+                if (file.exists() && file.length() > MAX_LOG_BYTES) {
+                    val old = File(file.parentFile, "activity-log-old.txt")
+                    old.delete()
+                    file.renameTo(old)
+                }
+                file.appendText(line + "\n")
+            }
+        }
+    }
+}

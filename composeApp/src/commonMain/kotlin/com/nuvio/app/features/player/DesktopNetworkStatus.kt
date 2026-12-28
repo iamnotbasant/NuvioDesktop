@@ -16,12 +16,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.activity.ActivityLog
+import com.nuvio.app.features.p2p.formatP2pMegabytes
 import com.nuvio.app.features.p2p.formatP2pSpeed
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.player_network_buffered_ahead
+import nuvio.composeapp.generated.resources.player_network_downloaded
 import nuvio.composeapp.generated.resources.player_network_parallel_active
 import nuvio.composeapp.generated.resources.player_network_parallel_checking
 import nuvio.composeapp.generated.resources.player_network_parallel_hls_dash
@@ -66,6 +69,8 @@ data class DesktopNetworkStatus(
     val connectionCount: Int = 0,
     /** Upstream download speed through the parallel proxy; 0 when not active. */
     val downloadBytesPerSec: Long = 0L,
+    /** Total bytes fetched through the parallel proxy for this stream. */
+    val downloadedBytes: Long = 0L,
 )
 
 /**
@@ -77,7 +82,23 @@ object DesktopNetworkStatusRepository {
     val status: StateFlow<DesktopNetworkStatus?> = _status.asStateFlow()
 
     fun publish(status: DesktopNetworkStatus?) {
+        val previous = _status.value
         _status.value = status
+        if (status != null && status.parallelState != previous?.parallelState) {
+            ActivityLog.log(
+                "Player",
+                when (status.parallelState) {
+                    ParallelPlaybackState.Active ->
+                        "Parallel ON (${status.connectionCount} connections) for this stream"
+                    ParallelPlaybackState.Checking -> "Checking whether Parallel can run for this stream"
+                    ParallelPlaybackState.Off -> "Parallel is OFF in settings"
+                    ParallelPlaybackState.HlsOrDash -> "HLS/DASH stream: Parallel not used, buffer only"
+                    ParallelPlaybackState.TorrentOrLocal -> "Torrent/local stream: Parallel not used, buffer only"
+                    ParallelPlaybackState.Unsupported -> "Stream shape unsupported for Parallel, buffer only"
+                    ParallelPlaybackState.ServerNoRange -> "Server refused Parallel, buffer only"
+                },
+            )
+        }
     }
 
     fun clear() {
@@ -148,6 +169,16 @@ internal fun DesktopNetworkStatusPill(
                     color = Color.White,
                     fontSize = 11.sp,
                 )
+                if (current.downloadedBytes > 0L) {
+                    Text(
+                        text = " · " + stringResource(
+                            Res.string.player_network_downloaded,
+                            formatP2pMegabytes(current.downloadedBytes),
+                        ),
+                        color = Color.White.copy(alpha = 0.78f),
+                        fontSize = 11.sp,
+                    )
+                }
             }
             Text(
                 text = " · " + stringResource(Res.string.player_network_buffered_ahead, bufferedAheadSecs),

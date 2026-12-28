@@ -63,6 +63,7 @@ import com.nuvio.app.core.ui.collectMappedAsState
 import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.navigation.PosterNavigationState
 import com.nuvio.app.navigation.posterNavigationEntry
+import com.nuvio.app.core.activity.ActivityLog
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
 import com.nuvio.app.core.auth.DeviceSessionRegistration
@@ -293,6 +294,94 @@ internal fun MainAppContent(
             warmProfileBoundRepositories()
         }
         val currentRoute = navBackStack.lastOrNull() as? AppRoute
+
+        // Activity log: which screen opened, title/stream loading times.
+        var activityLastRouteAtMs by remember { mutableStateOf<Long?>(null) }
+        var activityLastRouteName by remember { mutableStateOf<String?>(null) }
+        LaunchedEffect(currentRoute) {
+            val route = currentRoute ?: return@LaunchedEffect
+            val routeName = when (route) {
+                is TabsRoute -> "Home tabs"
+                is DetailRoute -> "Title page '${route.title ?: route.id}'"
+                is StreamRoute -> "Stream list '${route.title}'"
+                is PlayerRoute -> "Player '${route.title}'"
+                is CatalogRoute -> "Catalog '${route.title}'"
+                is SettingsPageRoute -> "Settings '${route.title}'"
+                else -> route.title?.takeIf { it.isNotBlank() } ?: route::class.simpleName ?: "Screen"
+            }
+            val nowMs = ActivityLog.nowMs()
+            val previousAt = activityLastRouteAtMs
+            val previousName = activityLastRouteName
+            if (previousAt != null && previousName != null && previousName != routeName) {
+                ActivityLog.logTimed("Screen", "Opened $routeName (previous screen: $previousName)", previousAt)
+            } else if (previousName != routeName) {
+                ActivityLog.log("Screen", "Opened $routeName")
+            }
+            activityLastRouteAtMs = nowMs
+            activityLastRouteName = routeName
+        }
+        LaunchedEffect(selectedTab) {
+            ActivityLog.log("Tab", "Opened ${selectedTab.name} tab")
+        }
+        LaunchedEffect(Unit) {
+            var metaLoadStartedAtMs: Long? = null
+            var metaWasLoading = false
+            MetaDetailsRepository.uiState.collect { state ->
+                if (state.isLoading && !metaWasLoading) {
+                    metaLoadStartedAtMs = ActivityLog.nowMs()
+                    ActivityLog.log("Title", "Loading title page...")
+                }
+                if (!state.isLoading && metaWasLoading) {
+                    val startedAt = metaLoadStartedAtMs
+                    metaLoadStartedAtMs = null
+                    val name = state.meta?.name
+                    when {
+                        name != null && startedAt != null ->
+                            ActivityLog.logTimed("Title", "Title page ready: '$name'", startedAt)
+                        name != null -> ActivityLog.log("Title", "Title page ready: '$name'")
+                        !state.errorMessage.isNullOrBlank() ->
+                            ActivityLog.log("Title", "Title page failed: ${state.errorMessage}")
+                    }
+                }
+                metaWasLoading = state.isLoading
+            }
+        }
+        LaunchedEffect(Unit) {
+            var streamsLoadStartedAtMs: Long? = null
+            var streamsFirstSeenAtMs: Long? = null
+            var streamsWasLoading = false
+            StreamsRepository.uiState.collect { state ->
+                val streamCount = state.groups.sumOf { it.streams.size }
+                if (state.isAnyLoading && !streamsWasLoading) {
+                    streamsLoadStartedAtMs = ActivityLog.nowMs()
+                    streamsFirstSeenAtMs = null
+                    ActivityLog.log("Streams", "Loading streams from addons...")
+                }
+                if (state.isAnyLoading && streamCount > 0 && streamsFirstSeenAtMs == null) {
+                    streamsFirstSeenAtMs = ActivityLog.nowMs()
+                    val startedAt = streamsLoadStartedAtMs
+                    if (startedAt != null) {
+                        ActivityLog.logTimed(
+                            "Streams",
+                            "First streams appeared ($streamCount so far)",
+                            startedAt,
+                        )
+                    }
+                }
+                if (!state.isAnyLoading && streamsWasLoading) {
+                    val startedAt = streamsLoadStartedAtMs
+                    streamsLoadStartedAtMs = null
+                    if (startedAt != null) {
+                        ActivityLog.logTimed(
+                            "Streams",
+                            "All streams loaded: $streamCount streams from ${state.groups.size} addons",
+                            startedAt,
+                        )
+                    }
+                }
+                streamsWasLoading = state.isAnyLoading
+            }
+        }
         var registeredPlayerSystemBack by remember {
             mutableStateOf<Pair<PlayerRoute, () -> Unit>?>(null)
         }

@@ -900,8 +900,8 @@ internal class NativePlayerController(
             val elapsedMs = nowMs - firstMs
             if (elapsedMs <= 0L) 0L else (fetched - firstBytes).coerceAtLeast(0L) * 1000L / elapsedMs
         }
-        if (speed != base.downloadBytesPerSec) {
-            val updated = base.copy(downloadBytesPerSec = speed)
+        if (speed != base.downloadBytesPerSec || fetched != base.downloadedBytes) {
+            val updated = base.copy(downloadBytesPerSec = speed, downloadedBytes = fetched)
             networkStatus = updated
             DesktopNetworkStatusRepository.publish(updated)
         }

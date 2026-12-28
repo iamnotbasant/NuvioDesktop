@@ -2,11 +2,20 @@ package com.nuvio.app.features.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.nuvio.app.core.activity.ActivityLog
 import com.nuvio.app.features.player.MAX_DESKTOP_BACK_BUFFER_MB
 import com.nuvio.app.features.player.MAX_DESKTOP_FORWARD_BUFFER_MB
 import com.nuvio.app.features.player.MAX_DESKTOP_READAHEAD_SECS
@@ -151,6 +160,52 @@ internal fun DesktopPlaybackBufferSettings(
                         isTablet = isTablet,
                         enabled = optionsEnabled,
                         onValueChange = PlayerSettingsRepository::setParallelChunkSizeMb,
+                    )
+                }
+            }
+        }
+
+        SettingsSection(
+            title = stringResource(Res.string.settings_activity_log),
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                val activityEntries by ActivityLog.entries.collectAsStateWithLifecycle()
+                val clipboardManager = LocalClipboardManager.current
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.settings_activity_log),
+                    description = stringResource(Res.string.settings_activity_log_description),
+                    isTablet = isTablet,
+                    trailingContent = {
+                        Text(
+                            text = stringResource(Res.string.settings_activity_log_copy),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    },
+                    onClick = {
+                        clipboardManager.setText(AnnotatedString(ActivityLog.asText()))
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.settings_activity_log_clear),
+                    description = null,
+                    isTablet = isTablet,
+                    onClick = { ActivityLog.clear() },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SelectionContainer {
+                    Text(
+                        text = if (activityEntries.isEmpty()) {
+                            stringResource(Res.string.settings_activity_log_empty)
+                        } else {
+                            activityEntries.takeLast(40).joinToString("\n")
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                     )
                 }
             }
