@@ -449,6 +449,26 @@ internal fun MainAppContent(
                             startedAt,
                         )
                     }
+                    // Detailed source list: every source found, and which one
+                    // was ticked (auto-picked) to play.
+                    var sourceNumber = 0
+                    state.groups.forEach { group ->
+                        group.streams.forEach { stream ->
+                            sourceNumber++
+                            val ticked = state.autoPlayStream != null &&
+                                stream.streamLabel == state.autoPlayStream.streamLabel &&
+                                stream.streamSubtitle == state.autoPlayStream.streamSubtitle
+                            ActivityLog.log(
+                                "Source",
+                                "#$sourceNumber ${if (ticked) "✓ TICKED (auto-picked)" else "found"}: " +
+                                    "'${stream.streamLabel}'" +
+                                    (stream.streamSubtitle?.takeIf { it.isNotBlank() }?.let { " | $it" } ?: "") +
+                                    " from ${stream.addonName}" +
+                                    (stream.streamType?.let { " [$it]" } ?: "") +
+                                    (stream.sourceName?.let { " (source: $it)" } ?: ""),
+                            )
+                        }
+                    }
                 }
                 streamsWasLoading = state.isAnyLoading
             }

@@ -55,11 +55,11 @@ internal const val MAX_PARALLEL_CHUNK_SIZE_MB = 16
 // with values tuned for a slow, jittery line on an 8 GB laptop. The forward
 // buffer is large enough to ride out stalls without eating all the RAM, and
 // 4 MB chunks keep seeks and restarts cheap when the line drops.
-internal const val SLOW_NET_FORWARD_BUFFER_MB = 500
+internal const val SLOW_NET_FORWARD_BUFFER_MB = 1000
 internal const val SLOW_NET_BACK_BUFFER_MB = 50
-internal const val SLOW_NET_READAHEAD_SECS = 60
-internal const val SLOW_NET_PARALLEL_CONNECTION_COUNT = 4
-internal const val SLOW_NET_PARALLEL_CHUNK_SIZE_MB = 4
+internal const val SLOW_NET_READAHEAD_SECS = 120
+internal const val SLOW_NET_PARALLEL_CONNECTION_COUNT = 8
+internal const val SLOW_NET_PARALLEL_CHUNK_SIZE_MB = 2
 
 data class PlayerSettingsUiState(
     val useLegacyPlayerLayout: Boolean = false,
@@ -1247,7 +1247,7 @@ object PlayerSettingsRepository {
         PlayerSettingsStorage.saveParallelConnectionsEnabled(true)
         PlayerSettingsStorage.saveParallelConnectionCount(SLOW_NET_PARALLEL_CONNECTION_COUNT)
         PlayerSettingsStorage.saveParallelChunkSizeMb(SLOW_NET_PARALLEL_CHUNK_SIZE_MB)
-        ActivityLog.log("Settings", "Slow Net Preset applied (500 MB forward, 50 MB back, 60s read ahead, Parallel 4 x 4 MB)")
+        ActivityLog.log("Settings", "Slow Net Preset applied (1000 MB forward, 50 MB back, 120s read ahead, Parallel 8 x 2 MB)")
     }
 
     fun setVodCacheEnabled(enabled: Boolean) {

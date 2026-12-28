@@ -91,6 +91,7 @@ object PlayerLaunchStore {
         launches[launchId] = LaunchEntry(launch)
         prune()
         ActivityLog.markStreamSelected()
+        ActivityLog.currentSourceLabel = launch.streamTitle + (launch.streamSubtitle?.let { " | $it" } ?: "")
         ActivityLog.log(
             "Stream",
             "Picked stream for '${launch.title}' from ${launch.providerName}: " +

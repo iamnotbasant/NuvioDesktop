@@ -66,6 +66,10 @@ object ActivityLog {
         log(category, "$message (${formatDurationMs(tookMs)})")
     }
 
+    /** Label of the source that is actually playing now, for log lines. */
+    @Volatile
+    var currentSourceLabel: String? = null
+
     fun markStreamSelected() {
         streamSelectedAtMs = nowMs()
     }

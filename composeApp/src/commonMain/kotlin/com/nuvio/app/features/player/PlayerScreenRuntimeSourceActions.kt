@@ -292,6 +292,7 @@ internal fun PlayerScreenRuntime.switchToP2pSourceStream(stream: StreamItem) {
     showSourcesPanel = false
     controlsVisible = true
     ActivityLog.markStreamSelected()
+    ActivityLog.currentSourceLabel = stream.streamLabel + (stream.streamSubtitle?.let { " | $it" } ?: "")
     ActivityLog.log(
         "Stream",
         "Switched stream in player to '${stream.streamLabel}'" +

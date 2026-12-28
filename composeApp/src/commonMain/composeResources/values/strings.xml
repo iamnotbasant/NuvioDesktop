@@ -1416,7 +1416,7 @@
     <string name="settings_playback_parallel_connection_count">Connection Count</string>
     <string name="settings_playback_parallel_chunk_size">Chunk Size</string>
     <string name="settings_playback_slow_net_preset">Slow Net Preset</string>
-    <string name="settings_playback_slow_net_preset_description">One tap for slow or unstable internet: Custom Buffer on (500 MB ahead, 50 MB behind, 60s read ahead) and Parallel Connections on (4 connections, 4 MB chunks).</string>
+    <string name="settings_playback_slow_net_preset_description">One tap for slow or unstable internet, tuned for 1080p: Custom Buffer on (1000 MB ahead, 50 MB behind, 120s read ahead) and Parallel Connections on (8 connections, 2 MB chunks).</string>
     <string name="settings_playback_slow_net_preset_apply">Apply</string>
     <string name="settings_playback_slow_net_preset_applied">Applied</string>
     <string name="player_network_parallel_checking">Checking Parallel…</string>

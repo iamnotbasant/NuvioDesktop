@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.activity.ActivityLog
 import com.nuvio.app.core.i18n.localizedSeasonEpisodeCode
 import com.nuvio.app.core.network.NetworkCondition
 import com.nuvio.app.core.network.NetworkStatusRepository
@@ -461,6 +462,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     }
 
     BindPlayerUiVisibilityEffects()
+    BindSlowSourceAutoSwitchEffect()
     BindPlayerMetadataAndSkipEffects()
     BindPartyEffects()
 
@@ -503,6 +505,49 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
             cancelNextEpisodePreload()
             PlayerStreamsRepository.clearAll()
         }
+    }
+}
+
+
+/**
+ * Desktop 1080p rescue: if playback stays stuck buffering for 25 seconds
+ * after it had started, quietly switch to the next 1080p source instead of
+ * leaving the user staring at a spinner. At most 3 switches per title, and
+ * only to a different 1080p source, so quality never drops.
+ */
+@Composable
+private fun PlayerScreenRuntime.BindSlowSourceAutoSwitchEffect() {
+    var autoSwitchAttempts by remember(title) { mutableStateOf(0) }
+    var triedSourceLabels by remember(title) { mutableStateOf<Set<String>>(emptySet()) }
+    LaunchedEffect(playbackSnapshot.isLoading, initialLoadCompleted, title) {
+        if (!isDesktop) return@LaunchedEffect
+        if (!playbackSnapshot.isLoading || !initialLoadCompleted) return@LaunchedEffect
+        if (autoSwitchAttempts >= 3) return@LaunchedEffect
+        delay(25_000L)
+        if (!playbackSnapshot.isLoading) return@LaunchedEffect
+        val currentLabel = activeStreamTitle
+        val candidates = PlayerStreamsRepository.sourceState.value.allStreams
+            .filter { stream ->
+                val text = (stream.streamLabel + " " + (stream.streamSubtitle ?: "")).lowercase()
+                "1080" in text &&
+                    stream.streamLabel != currentLabel &&
+                    stream.streamLabel !in triedSourceLabels &&
+                    stream.playableDirectUrl != null
+            }
+        val next = candidates.firstOrNull() ?: run {
+            ActivityLog.log("Player", "Buffering 25s+ but no other 1080p source to switch to")
+            return@LaunchedEffect
+        }
+        autoSwitchAttempts++
+        triedSourceLabels = triedSourceLabels + next.streamLabel
+        ActivityLog.log(
+            "Player",
+            "Buffering 25s+ on '$currentLabel', auto-switching to next 1080p source " +
+                "'${next.streamLabel}'" +
+                (next.streamSubtitle?.takeIf { it.isNotBlank() }?.let { " | $it" } ?: "") +
+                " from ${next.addonName} (attempt $autoSwitchAttempts of 3)",
+        )
+        switchToSource(next)
     }
 }
 

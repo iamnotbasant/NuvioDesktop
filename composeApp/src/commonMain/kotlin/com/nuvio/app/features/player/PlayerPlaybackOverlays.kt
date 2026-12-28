@@ -106,7 +106,7 @@ internal fun BoxScope.PlayerPlaybackOverlays(
                 val startMs = ActivityLog.consumeStreamStartMs()
                 ActivityLog.log(
                     "Player",
-                    "Playback started for '$title'" +
+                    "Playback started for '$title' on source: ${ActivityLog.currentSourceLabel ?: "unknown"}" +
                         (startMs?.let { " (${formatDurationMs(it)} after picking the stream)" } ?: ""),
                 )
             } else {
