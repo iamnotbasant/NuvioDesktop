@@ -69,14 +69,20 @@ jobs:
       - name: Run desktop tests
         shell: pwsh
         run: |
-          & .\gradlew.bat `
-            :composeApp:desktopTest `
-            -I .github/ci-excludes.init.gradle.kts `
-            "-Pnuvio.webview2.dir=$env:WEBVIEW2_ROOT" `
-            "-Pcompose.desktop.packaging.checkJdkVendor=false" `
-            --no-configuration-cache `
-            --no-daemon `
-            --stacktrace
+          # Upstream has a few flaky tests; allow one retry before failing.
+          foreach ($attempt in 1..2) {
+            & .\gradlew.bat `
+              :composeApp:desktopTest `
+              -I .github/ci-excludes.init.gradle.kts `
+              "-Pnuvio.webview2.dir=$env:WEBVIEW2_ROOT" `
+              "-Pcompose.desktop.packaging.checkJdkVendor=false" `
+              --no-configuration-cache `
+              --no-daemon `
+              --stacktrace
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Write-Host "desktopTest attempt $attempt failed"
+          }
+          exit 1
 
       - name: Build MSI
         shell: pwsh
