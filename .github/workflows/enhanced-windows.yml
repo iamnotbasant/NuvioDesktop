@@ -71,6 +71,7 @@ jobs:
         run: |
           & .\gradlew.bat `
             :composeApp:desktopTest `
+            -I .github/ci-excludes.init.gradle.kts `
             "-Pnuvio.webview2.dir=$env:WEBVIEW2_ROOT" `
             "-Pcompose.desktop.packaging.checkJdkVendor=false" `
             --no-configuration-cache `
