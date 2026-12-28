@@ -86,6 +86,13 @@ actual object PlayerSettingsStorage {
     private const val bufferForPlaybackAfterRebufferMsKey = "buffer_for_playback_after_rebuffer_ms"
     private const val backBufferDurationMsKey = "back_buffer_duration_ms"
     private const val targetBufferSizeMbKey = "target_buffer_size_mb"
+    private const val desktopCustomBufferEnabledKey = "desktop_custom_buffer_enabled"
+    private const val desktopForwardBufferMbKey = "desktop_forward_buffer_mb"
+    private const val desktopBackBufferMbKey = "desktop_back_buffer_mb"
+    private const val desktopReadaheadSecsKey = "desktop_readahead_secs"
+    private const val parallelConnectionsEnabledKey = "parallel_connections_enabled"
+    private const val parallelConnectionCountKey = "parallel_connection_count"
+    private const val parallelChunkSizeMbKey = "parallel_chunk_size_mb"
     private const val streamAutoPlayModeKey = "stream_auto_play_mode"
     private const val streamAutoPlaySourceKey = "stream_auto_play_source"
     private const val streamAutoPlaySelectedAddonsKey = "stream_auto_play_selected_addons"
@@ -1144,6 +1151,31 @@ actual object PlayerSettingsStorage {
     actual fun loadTargetBufferSizeMb(): Int? = loadStoredInt(targetBufferSizeMbKey)
 
     actual fun saveTargetBufferSizeMb(value: Int) = saveStoredInt(targetBufferSizeMbKey, value)
+
+    actual fun loadDesktopCustomBufferEnabled(): Boolean? = loadStoredBoolean(desktopCustomBufferEnabledKey)
+    actual fun saveDesktopCustomBufferEnabled(enabled: Boolean) = saveStoredBoolean(desktopCustomBufferEnabledKey, enabled)
+    actual fun loadDesktopForwardBufferMb(): Int? = loadStoredInt(desktopForwardBufferMbKey)
+    actual fun saveDesktopForwardBufferMb(value: Int) = saveStoredInt(desktopForwardBufferMbKey, value)
+    actual fun loadDesktopBackBufferMb(): Int? = loadStoredInt(desktopBackBufferMbKey)
+    actual fun saveDesktopBackBufferMb(value: Int) = saveStoredInt(desktopBackBufferMbKey, value)
+    actual fun loadDesktopReadaheadSecs(): Int? = loadStoredInt(desktopReadaheadSecsKey)
+    actual fun saveDesktopReadaheadSecs(value: Int) = saveStoredInt(desktopReadaheadSecsKey, value)
+    actual fun loadParallelConnectionsEnabled(): Boolean? = loadStoredBoolean(parallelConnectionsEnabledKey)
+    actual fun saveParallelConnectionsEnabled(enabled: Boolean) = saveStoredBoolean(parallelConnectionsEnabledKey, enabled)
+    actual fun loadParallelConnectionCount(): Int? = loadStoredInt(parallelConnectionCountKey)
+    actual fun saveParallelConnectionCount(value: Int) = saveStoredInt(parallelConnectionCountKey, value)
+    actual fun loadParallelChunkSizeMb(): Int? = loadStoredInt(parallelChunkSizeMbKey)
+    actual fun saveParallelChunkSizeMb(value: Int) = saveStoredInt(parallelChunkSizeMbKey, value)
+
+    private fun loadStoredBoolean(keyBase: String): Boolean? =
+        preferences?.let { sharedPreferences ->
+            val key = ProfileScopedKey.of(keyBase)
+            if (sharedPreferences.contains(key)) sharedPreferences.getBoolean(key, false) else null
+        }
+
+    private fun saveStoredBoolean(keyBase: String, value: Boolean) {
+        preferences?.edit()?.putBoolean(ProfileScopedKey.of(keyBase), value)?.apply()
+    }
 
     private fun loadStoredInt(keyBase: String): Int? =
         preferences?.let { sharedPreferences ->

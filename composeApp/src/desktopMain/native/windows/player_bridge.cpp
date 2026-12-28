@@ -899,6 +899,10 @@ public:
     // initialize() starts the UI thread that reads it. Never logged.
     std::string lavfOptions;
     float initialProgressFraction = 0.0f;
+    // Buffer & Network settings, set before initialize() like lavfOptions.
+    int forwardCacheMb = 150;
+    int backCacheMb = 50;
+    int readaheadSecs = 0;
 
     void initialize(
         HWND host,
@@ -1884,8 +1888,17 @@ private:
                 setMpvOptionStringLocked("scale", "spline36");
                 setMpvOptionStringLocked("cscale", "spline36");
             }
-            setMpvOptionStringLocked("demuxer-max-bytes", "150MiB");
-            setMpvOptionStringLocked("demuxer-max-back-bytes", "50MiB");
+            setMpvOptionStringLocked(
+                "demuxer-max-bytes",
+                (std::to_string(forwardCacheMb > 0 ? forwardCacheMb : 150) + "MiB").c_str()
+            );
+            setMpvOptionStringLocked(
+                "demuxer-max-back-bytes",
+                (std::to_string(backCacheMb >= 0 ? backCacheMb : 50) + "MiB").c_str()
+            );
+            if (readaheadSecs > 0) {
+                setMpvOptionStringLocked("demuxer-readahead-secs", std::to_string(readaheadSecs).c_str());
+            }
             setMpvOptionStringLocked("demuxer-seekable-cache", "yes");
             setMpvOptionStringLocked(
                 "stream-lavf-o",
@@ -2606,6 +2619,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_create(
     jint decoderPriority,
     jboolean nvidiaRtxSuperResolutionEnabled,
     jboolean nvidiaRtxHdrEnabled,
+    jint forwardCacheMb,
+    jint backCacheMb,
+    jint readaheadSecs,
     jobject eventSink
 ) {
     HWND hostHwnd = (HWND)(intptr_t)hostViewPtr;
@@ -2638,6 +2654,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_create(
     auto player = std::make_shared<WindowsMpvWebPlayer>();
     player->lavfOptions = jstringToUtf8(env, lavfOptions);
     player->initialProgressFraction = initialProgressFraction;
+    player->forwardCacheMb = forwardCacheMb;
+    player->backCacheMb = backCacheMb;
+    player->readaheadSecs = readaheadSecs;
     try {
         player->initialize(
             hostHwnd,

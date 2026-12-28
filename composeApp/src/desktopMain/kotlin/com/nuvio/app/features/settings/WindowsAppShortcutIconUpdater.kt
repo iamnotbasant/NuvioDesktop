@@ -48,7 +48,7 @@ internal object WindowsAppShortcutIconUpdater {
         runCatching {
             val resource = "${icon.desktopIconPath}.ico"
             val localAppData = knownFolder("LocalApplicationData") ?: return@runCatching
-            val iconFile = localAppData.resolve("Nuvio").resolve(resource)
+            val iconFile = localAppData.resolve("Nuvio Enhanced").resolve(resource)
             Files.createDirectories(iconFile.parent)
             Thread.currentThread().contextClassLoader.getResourceAsStream(resource)?.use { input ->
                 Files.copy(input, iconFile, StandardCopyOption.REPLACE_EXISTING)
@@ -74,18 +74,18 @@ internal object WindowsAppShortcutIconUpdater {
         val commonDesktop = knownFolder("CommonDesktopDirectory")
         val commonPrograms = knownFolder("CommonPrograms")
 
-        desktop?.let { yield(it.resolve("Nuvio.lnk")) }
+        desktop?.let { yield(it.resolve("Nuvio Enhanced.lnk")) }
         programs?.let {
-            yield(it.resolve("Nuvio.lnk"))
-            yield(it.resolve("Nuvio/Nuvio.lnk"))
+            yield(it.resolve("Nuvio Enhanced.lnk"))
+            yield(it.resolve("Nuvio Enhanced/Nuvio Enhanced.lnk"))
         }
         applicationData?.let {
-            yield(it.resolve("Microsoft/Internet Explorer/Quick Launch/User Pinned/TaskBar/Nuvio.lnk"))
+            yield(it.resolve("Microsoft/Internet Explorer/Quick Launch/User Pinned/TaskBar/Nuvio Enhanced.lnk"))
         }
-        commonDesktop?.let { yield(it.resolve("Nuvio.lnk")) }
+        commonDesktop?.let { yield(it.resolve("Nuvio Enhanced.lnk")) }
         commonPrograms?.let {
-            yield(it.resolve("Nuvio/Nuvio.lnk"))
-            yield(it.resolve("Nuvio.lnk"))
+            yield(it.resolve("Nuvio Enhanced/Nuvio Enhanced.lnk"))
+            yield(it.resolve("Nuvio Enhanced.lnk"))
         }
     }
 

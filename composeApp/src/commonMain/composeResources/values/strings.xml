@@ -1406,6 +1406,15 @@
     <string name="settings_playback_vod_cache_size">VOD Cache Size</string>
     <string name="settings_playback_vod_cache_size_value">%1$d MB</string>
     <string name="settings_playback_vod_cache_warning">Disk writes continue while a cached stream plays. A new size applies the next time the app starts.</string>
+    <string name="settings_playback_desktop_buffer_custom">Custom Buffer</string>
+    <string name="settings_playback_desktop_buffer_custom_description">Choose how much of the stream the player keeps in memory. When off, the player uses its normal buffer (150 MB ahead, 50 MB behind).</string>
+    <string name="settings_playback_desktop_buffer_forward">Forward Buffer</string>
+    <string name="settings_playback_desktop_buffer_back">Back Buffer</string>
+    <string name="settings_playback_desktop_buffer_readahead">Read Ahead</string>
+    <string name="settings_playback_parallel_connections">Parallel Connections</string>
+    <string name="settings_playback_parallel_connections_description">Download progressive streams (MKV, MP4) over several connections at once. Helps when the server limits a single connection but your internet is faster. Streams that do not support it play normally.</string>
+    <string name="settings_playback_parallel_connection_count">Connection Count</string>
+    <string name="settings_playback_parallel_chunk_size">Chunk Size</string>
     <string name="settings_playback_exo_chapters">Show Chapters</string>
     <string name="settings_playback_chapters_description">Mark the chapters of the video on the progress bar and list them in the player</string>
     <string name="settings_playback_exo_chapters_description">Read the chapters of MKV files to mark them on the progress bar and list them in the player.</string>

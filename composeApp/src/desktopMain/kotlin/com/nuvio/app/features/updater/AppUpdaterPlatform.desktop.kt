@@ -50,8 +50,11 @@ actual object AppUpdaterPlatform {
     // A Flatpak cannot install anything for itself: the sandbox has no write
     // access to /app and the manifest grants no talk-name for the host Flatpak
     // service, so the update belongs to the user's store, not to this dialog.
+    // Nuvio Enhanced is a side-by-side build: the official updater would replace
+    // it with the original Nuvio and lose the Buffer & Parallel features, so
+    // in-app updates are disabled in this build.
     actual val isSupported: Boolean
-        get() = currentOs != DesktopUpdaterOs.UNKNOWN && linuxInstallMethod != LinuxInstallMethod.FLATPAK
+        get() = false
 
     actual val releaseSource: AppUpdateReleaseSource = AppUpdateReleaseSource(
         owner = "NuvioMedia",

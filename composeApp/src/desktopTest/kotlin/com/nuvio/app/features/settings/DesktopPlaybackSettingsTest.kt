@@ -12,5 +12,6 @@ class DesktopPlaybackSettingsTest {
         assertTrue(PlaybackSection.Video in sections)
         assertTrue(PlaybackSection.Interface in sections)
         assertTrue(PlaybackSection.P2p in sections)
+        assertTrue(PlaybackSection.Buffer in sections)
     }
 }

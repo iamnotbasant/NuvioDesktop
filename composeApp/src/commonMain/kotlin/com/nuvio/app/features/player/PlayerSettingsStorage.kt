@@ -137,6 +137,21 @@ internal expect object PlayerSettingsStorage {
     fun saveBackBufferDurationMs(value: Int)
     fun loadTargetBufferSizeMb(): Int?
     fun saveTargetBufferSizeMb(value: Int)
+    // Desktop (MPV) buffer & parallel-connection settings. Local-only, never synced.
+    fun loadDesktopCustomBufferEnabled(): Boolean?
+    fun saveDesktopCustomBufferEnabled(enabled: Boolean)
+    fun loadDesktopForwardBufferMb(): Int?
+    fun saveDesktopForwardBufferMb(value: Int)
+    fun loadDesktopBackBufferMb(): Int?
+    fun saveDesktopBackBufferMb(value: Int)
+    fun loadDesktopReadaheadSecs(): Int?
+    fun saveDesktopReadaheadSecs(value: Int)
+    fun loadParallelConnectionsEnabled(): Boolean?
+    fun saveParallelConnectionsEnabled(enabled: Boolean)
+    fun loadParallelConnectionCount(): Int?
+    fun saveParallelConnectionCount(value: Int)
+    fun loadParallelChunkSizeMb(): Int?
+    fun saveParallelChunkSizeMb(value: Int)
     fun loadStreamAutoPlayMode(): String?
     fun saveStreamAutoPlayMode(mode: String)
     fun loadStreamAutoPlaySource(): String?

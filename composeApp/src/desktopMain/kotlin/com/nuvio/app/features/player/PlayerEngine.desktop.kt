@@ -188,6 +188,25 @@ private fun NativePlayerSurface(
     val decoderPriority = playerSettings.decoderPriority
     val nvidiaRtxSuperResolutionEnabled = playerSettings.nvidiaRtxSuperResolutionEnabled
     val nvidiaRtxHdrEnabled = playerSettings.nvidiaRtxHdrEnabled
+    // Buffer & Network (desktop): effective MPV cache sizes, plus parallel connections.
+    val forwardCacheMb = if (playerSettings.desktopCustomBufferEnabled) {
+        playerSettings.desktopForwardBufferMb
+    } else {
+        150
+    }
+    val backCacheMb = if (playerSettings.desktopCustomBufferEnabled) {
+        playerSettings.desktopBackBufferMb
+    } else {
+        50
+    }
+    val readaheadSecs = if (playerSettings.desktopCustomBufferEnabled) {
+        playerSettings.desktopReadaheadSecs
+    } else {
+        0
+    }
+    val parallelConnectionsEnabled = playerSettings.parallelConnectionsEnabled
+    val parallelConnectionCount = playerSettings.parallelConnectionCount
+    val parallelChunkSizeMb = playerSettings.parallelChunkSizeMb
 
     SideEffect {
         onControllerReady(readyController)
@@ -252,6 +271,12 @@ private fun NativePlayerSurface(
         decoderPriority,
         nvidiaRtxSuperResolutionEnabled,
         nvidiaRtxHdrEnabled,
+        forwardCacheMb,
+        backCacheMb,
+        readaheadSecs,
+        parallelConnectionsEnabled,
+        parallelConnectionCount,
+        parallelChunkSizeMb,
         hostFirstFullSizePaintComplete.value,
         initialPositionMs,
         initialProgressFraction,
@@ -272,6 +297,12 @@ private fun NativePlayerSurface(
             decoderPriority = decoderPriority,
             nvidiaRtxSuperResolutionEnabled = nvidiaRtxSuperResolutionEnabled,
             nvidiaRtxHdrEnabled = nvidiaRtxHdrEnabled,
+            forwardCacheMb = forwardCacheMb,
+            backCacheMb = backCacheMb,
+            readaheadSecs = readaheadSecs,
+            parallelConnectionsEnabled = parallelConnectionsEnabled,
+            parallelConnectionCount = parallelConnectionCount,
+            parallelChunkSizeMb = parallelChunkSizeMb,
             onError = { message -> latestOnError.value(message) },
         )
         initialPositionRequestKey?.let { key ->

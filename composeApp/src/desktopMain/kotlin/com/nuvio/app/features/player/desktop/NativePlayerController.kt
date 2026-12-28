@@ -59,14 +59,17 @@ internal typealias NativePlayerCreate = (
     Int,
     Boolean,
     Boolean,
+    Int,
+    Int,
+    Int,
     NativePlayerEventSink,
 ) -> Long
 
 internal class NativePlayerController(
     private val host: NativePlayerHost,
-    private val nativeCreate: NativePlayerCreate = { hostViewPtr, source, headers, lavfOptions, playWhenReady, positionMs, fraction, controlsUrl, decoder, rtx, rtxHdr, sink ->
+    private val nativeCreate: NativePlayerCreate = { hostViewPtr, source, headers, lavfOptions, playWhenReady, positionMs, fraction, controlsUrl, decoder, rtx, rtxHdr, forwardCacheMb, backCacheMb, readaheadSecs, sink ->
         NativePlayerBridge.ensureLoaded()
-        NativePlayerBridge.create(hostViewPtr, source, headers, lavfOptions, playWhenReady, positionMs, fraction, controlsUrl, decoder, rtx, rtxHdr, sink)
+        NativePlayerBridge.create(hostViewPtr, source, headers, lavfOptions, playWhenReady, positionMs, fraction, controlsUrl, decoder, rtx, rtxHdr, forwardCacheMb, backCacheMb, readaheadSecs, sink)
     },
     private val nativeDispose: (Long) -> Unit = NativePlayerBridge::dispose,
     private val nativeSeekTo: (Long, Long) -> Unit = NativePlayerBridge::seekTo,
@@ -110,6 +113,7 @@ internal class NativePlayerController(
 
     @Volatile
     private var pendingSource: PendingSource? = null
+    private var parallelProxy: ParallelStreamProxy? = null
     @Volatile
     private var fallbackUserAgentHostToRemember: String? = null
     @Volatile
@@ -177,6 +181,12 @@ internal class NativePlayerController(
         decoderPriority: Int,
         nvidiaRtxSuperResolutionEnabled: Boolean,
         nvidiaRtxHdrEnabled: Boolean = false,
+        forwardCacheMb: Int = 150,
+        backCacheMb: Int = 50,
+        readaheadSecs: Int = 0,
+        parallelConnectionsEnabled: Boolean = false,
+        parallelConnectionCount: Int = 4,
+        parallelChunkSizeMb: Int = 8,
         disableAudio: Boolean = false,
         sourceAudioUrl: String? = null,
         onError: (String?) -> Unit,
@@ -204,6 +214,12 @@ internal class NativePlayerController(
                 decoderPriority = decoderPriority,
                 nvidiaRtxSuperResolutionEnabled = nvidiaRtxSuperResolutionEnabled,
                 nvidiaRtxHdrEnabled = nvidiaRtxHdrEnabled,
+                forwardCacheMb = forwardCacheMb,
+                backCacheMb = backCacheMb,
+                readaheadSecs = readaheadSecs,
+                parallelConnectionsEnabled = parallelConnectionsEnabled,
+                parallelConnectionCount = parallelConnectionCount,
+                parallelChunkSizeMb = parallelChunkSizeMb,
                 disableAudio = disableAudio,
                 onError = onError,
             )
@@ -398,11 +414,15 @@ internal class NativePlayerController(
         // Create off the EDT and come back to it for the parts that touch Swing state.
         val createWorker = Thread({
             try {
+                // Parallel connections: probe + start the loopback proxy here, off the
+                // EDT. When the stream cannot be proxied this returns the original
+                // source and headers, so playback is exactly as before.
+                val (playbackSource, playbackHeaderLines) = resolveParallelPlayback(pending, resolvedSource)
                 runCatching {
                     nativeCreate(
                         hostViewPtr,
-                        resolvedSource,
-                        pending.headerLines.toTypedArray(),
+                        playbackSource,
+                        playbackHeaderLines.toTypedArray(),
                         pending.lavfOptions,
                         pending.playWhenReady,
                         pending.initialPositionMs,
@@ -411,6 +431,9 @@ internal class NativePlayerController(
                         pending.decoderPriority,
                         pending.nvidiaRtxSuperResolutionEnabled,
                         pending.nvidiaRtxHdrEnabled,
+                        pending.forwardCacheMb,
+                        pending.backCacheMb,
+                        pending.readaheadSecs,
                         eventSinkFor(pending),
                     ).also { if (it == 0L) error("Native player did not return a handle.") }
                 }.onSuccess { created ->
@@ -979,7 +1002,51 @@ internal class NativePlayerController(
         }
         if (!accepted) return
         host.onPeerReady = null
+        closeParallelProxy()
         disposePlayerHandle()
+    }
+
+    private fun closeParallelProxy() {
+        val proxy = synchronized(lifecycleLock) {
+            parallelProxy.also { parallelProxy = null }
+        }
+        proxy?.close()
+    }
+
+    /**
+     * Returns the source MPV should open and the header lines to send with it.
+     * With parallel connections on and an eligible stream, that is the loopback
+     * proxy URL with no headers (the proxy sends the real headers upstream);
+     * otherwise the original source and headers, unchanged.
+     */
+    private fun resolveParallelPlayback(
+        pending: PendingSource,
+        resolvedSource: String,
+    ): Pair<String, List<String>> {
+        closeParallelProxy()
+        if (!pending.parallelConnectionsEnabled ||
+            !ParallelStreamProxy.isEligible(
+                sourceUrl = pending.sourceUrl,
+                hasSeparateAudio = pending.sourceAudioUrl != null,
+                lavfOptions = pending.lavfOptions,
+            )
+        ) {
+            return resolvedSource to pending.headerLines
+        }
+        val proxy = ParallelStreamProxy.start(
+            sourceUrl = pending.sourceUrl,
+            headers = pending.headerLines.toHeaderMap(),
+            connectionCount = pending.parallelConnectionCount,
+            chunkSizeMb = pending.parallelChunkSizeMb,
+        ) ?: return resolvedSource to pending.headerLines
+        synchronized(lifecycleLock) {
+            parallelProxy = proxy
+        }
+        log.d {
+            "parallel connections on: ${pending.parallelConnectionCount} connections, " +
+                "${pending.parallelChunkSizeMb} MB chunks"
+        }
+        return proxy.localUrl to emptyList()
     }
 
     private fun cancelPendingAttachment() {
@@ -990,6 +1057,7 @@ internal class NativePlayerController(
     }
 
     private fun invalidateForRelease() {
+        closeParallelProxy()
         cancelPendingAttachment()
         host.onCursorActivity = null
         onAction = { false }
@@ -1465,6 +1533,12 @@ private data class PendingSource(
     val decoderPriority: Int,
     val nvidiaRtxSuperResolutionEnabled: Boolean,
     val nvidiaRtxHdrEnabled: Boolean,
+    val forwardCacheMb: Int = 150,
+    val backCacheMb: Int = 50,
+    val readaheadSecs: Int = 0,
+    val parallelConnectionsEnabled: Boolean = false,
+    val parallelConnectionCount: Int = 4,
+    val parallelChunkSizeMb: Int = 8,
     val disableAudio: Boolean = false,
     val onError: (String?) -> Unit,
 )

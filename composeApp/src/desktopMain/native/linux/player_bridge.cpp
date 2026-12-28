@@ -1972,7 +1972,8 @@ JNIEXPORT jlong JNICALL NP(create)(
     JNIEnv *env, jobject /*thiz*/, jlong hostViewPtr, jstring sourceUrl,
     jobjectArray headerLines, jstring lavfOptions, jboolean playWhenReady, jlong initialPositionMs,
     jfloat initialProgressFraction, jstring controlsPageUrl, jint decoderPriority,
-    jboolean /*nvidiaRtxSuperResolutionEnabled*/, jboolean /*nvidiaRtxHdrEnabled*/, jobject eventSink) {
+    jboolean /*nvidiaRtxSuperResolutionEnabled*/, jboolean /*nvidiaRtxHdrEnabled*/,
+    jint forwardCacheMb, jint backCacheMb, jint readaheadSecs, jobject eventSink) {
 
     // libmpv requires LC_NUMERIC=C (e.g. non-"C" locales with comma
     // decimals make mpv_create fail); the JVM uses java.util.Locale, so
@@ -2044,6 +2045,17 @@ JNIEXPORT jlong JNICALL NP(create)(
         // X11 embedding composites correctly inside the Nuvio window.
         mpv_set_option_string(m, "gpu-context", gpuCtx);
         mpv_set_option_string(m, "force-seekable", "yes");
+        // Buffer & Network settings (Settings -> Playback -> Buffer and cache).
+        mpv_set_option_string(
+            m, "demuxer-max-bytes",
+            (std::to_string(forwardCacheMb > 0 ? forwardCacheMb : 150) + "MiB").c_str());
+        mpv_set_option_string(
+            m, "demuxer-max-back-bytes",
+            (std::to_string(backCacheMb >= 0 ? backCacheMb : 50) + "MiB").c_str());
+        if (readaheadSecs > 0) {
+            mpv_set_option_string(m, "demuxer-readahead-secs", std::to_string(readaheadSecs).c_str());
+        }
+        mpv_set_option_string(m, "demuxer-seekable-cache", "yes");
 
         // Decoder config mirrors the macOS bridge for parity (mac: hwdec=auto +
         // gpu-hwdec-interop=auto + decoderPriority handling). gpu-hwdec-interop=auto

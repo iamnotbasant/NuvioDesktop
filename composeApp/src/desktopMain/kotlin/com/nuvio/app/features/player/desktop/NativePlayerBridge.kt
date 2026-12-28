@@ -66,6 +66,9 @@ internal object NativePlayerBridge {
         decoderPriority: Int,
         nvidiaRtxSuperResolutionEnabled: Boolean,
         nvidiaRtxHdrEnabled: Boolean,
+        forwardCacheMb: Int,
+        backCacheMb: Int,
+        readaheadSecs: Int,
         eventSink: NativePlayerEventSink,
     ): Long
 

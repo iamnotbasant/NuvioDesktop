@@ -160,7 +160,7 @@ fun main(args: Array<String>) {
 
         SwingWindow(
             onCloseRequest = closeApplication,
-            title = if (smokePlayerUrl == null) "Nuvio" else "Nuvio Player Smoke",
+            title = if (smokePlayerUrl == null) "Nuvio Enhanced" else "Nuvio Player Smoke",
             state = windowState,
             icon = remember(appIconState.selected) { windowsIconPreview(appIconState.selected) }
                 ?: painterResource(appIconState.selected.transparentPreviewResource),

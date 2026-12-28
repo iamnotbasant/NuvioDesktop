@@ -33,6 +33,23 @@ fun snapToAllowedTimeout(value: Int): Int {
     return bestValue
 }
 
+// Desktop (MPV) buffer & parallel-connection limits. Defaults match the values the
+// desktop player used before these settings existed, so playback is unchanged until
+// the user turns the custom options on.
+internal const val DEFAULT_DESKTOP_FORWARD_BUFFER_MB = 150
+internal const val MIN_DESKTOP_FORWARD_BUFFER_MB = 50
+internal const val MAX_DESKTOP_FORWARD_BUFFER_MB = 2048
+internal const val DEFAULT_DESKTOP_BACK_BUFFER_MB = 50
+internal const val MAX_DESKTOP_BACK_BUFFER_MB = 512
+internal const val DEFAULT_DESKTOP_READAHEAD_SECS = 10
+internal const val MAX_DESKTOP_READAHEAD_SECS = 120
+internal const val DEFAULT_PARALLEL_CONNECTION_COUNT = 4
+internal const val MIN_PARALLEL_CONNECTION_COUNT = 2
+internal const val MAX_PARALLEL_CONNECTION_COUNT = 8
+internal const val DEFAULT_PARALLEL_CHUNK_SIZE_MB = 8
+internal const val MIN_PARALLEL_CHUNK_SIZE_MB = 1
+internal const val MAX_PARALLEL_CHUNK_SIZE_MB = 16
+
 data class PlayerSettingsUiState(
     val useLegacyPlayerLayout: Boolean = false,
     val showLoadingOverlay: Boolean = true,
@@ -86,6 +103,13 @@ data class PlayerSettingsUiState(
     val bufferForPlaybackAfterRebufferMs: Int = PlaybackBufferSettings.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS,
     val backBufferDurationMs: Int = PlaybackBufferSettings.DEFAULT_BACK_BUFFER_MS,
     val targetBufferSizeMb: Int = PlaybackBufferSettings.DEFAULT_TARGET_BUFFER_MB,
+    val desktopCustomBufferEnabled: Boolean = false,
+    val desktopForwardBufferMb: Int = DEFAULT_DESKTOP_FORWARD_BUFFER_MB,
+    val desktopBackBufferMb: Int = DEFAULT_DESKTOP_BACK_BUFFER_MB,
+    val desktopReadaheadSecs: Int = DEFAULT_DESKTOP_READAHEAD_SECS,
+    val parallelConnectionsEnabled: Boolean = false,
+    val parallelConnectionCount: Int = DEFAULT_PARALLEL_CONNECTION_COUNT,
+    val parallelChunkSizeMb: Int = DEFAULT_PARALLEL_CHUNK_SIZE_MB,
     val vodCacheEnabled: Boolean = false,
     val vodCacheSizeMode: VodCacheSizeMode = VodCacheSizeMode.AUTO,
     val vodCacheSizeMb: Int = VodCacheSizing.DEFAULT_SIZE_MB,
@@ -212,6 +236,13 @@ object PlayerSettingsRepository {
     private var bufferForPlaybackAfterRebufferMs = PlaybackBufferSettings.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS
     private var backBufferDurationMs = PlaybackBufferSettings.DEFAULT_BACK_BUFFER_MS
     private var targetBufferSizeMb = PlaybackBufferSettings.DEFAULT_TARGET_BUFFER_MB
+    private var desktopCustomBufferEnabled = false
+    private var desktopForwardBufferMb = DEFAULT_DESKTOP_FORWARD_BUFFER_MB
+    private var desktopBackBufferMb = DEFAULT_DESKTOP_BACK_BUFFER_MB
+    private var desktopReadaheadSecs = DEFAULT_DESKTOP_READAHEAD_SECS
+    private var parallelConnectionsEnabled = false
+    private var parallelConnectionCount = DEFAULT_PARALLEL_CONNECTION_COUNT
+    private var parallelChunkSizeMb = DEFAULT_PARALLEL_CHUNK_SIZE_MB
     private var vodCacheEnabled = false
     private var vodCacheSizeMode = VodCacheSizeMode.AUTO
     private var vodCacheSizeMb = VodCacheSizing.DEFAULT_SIZE_MB
@@ -322,6 +353,13 @@ object PlayerSettingsRepository {
         bufferForPlaybackAfterRebufferMs = PlaybackBufferSettings.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS
         backBufferDurationMs = PlaybackBufferSettings.DEFAULT_BACK_BUFFER_MS
         targetBufferSizeMb = PlaybackBufferSettings.DEFAULT_TARGET_BUFFER_MB
+        desktopCustomBufferEnabled = false
+        desktopForwardBufferMb = DEFAULT_DESKTOP_FORWARD_BUFFER_MB
+        desktopBackBufferMb = DEFAULT_DESKTOP_BACK_BUFFER_MB
+        desktopReadaheadSecs = DEFAULT_DESKTOP_READAHEAD_SECS
+        parallelConnectionsEnabled = false
+        parallelConnectionCount = DEFAULT_PARALLEL_CONNECTION_COUNT
+        parallelChunkSizeMb = DEFAULT_PARALLEL_CHUNK_SIZE_MB
         vodCacheEnabled = false
         vodCacheSizeMode = VodCacheSizeMode.AUTO
         vodCacheSizeMb = VodCacheSizing.DEFAULT_SIZE_MB
@@ -500,6 +538,18 @@ object PlayerSettingsRepository {
             ?: PlaybackBufferSettings.DEFAULT_BACK_BUFFER_MS
         targetBufferSizeMb = PlayerSettingsStorage.loadTargetBufferSizeMb()
             ?: PlaybackBufferSettings.DEFAULT_TARGET_BUFFER_MB
+        desktopCustomBufferEnabled = PlayerSettingsStorage.loadDesktopCustomBufferEnabled() ?: false
+        desktopForwardBufferMb = (PlayerSettingsStorage.loadDesktopForwardBufferMb()
+            ?: DEFAULT_DESKTOP_FORWARD_BUFFER_MB).coerceIn(MIN_DESKTOP_FORWARD_BUFFER_MB, MAX_DESKTOP_FORWARD_BUFFER_MB)
+        desktopBackBufferMb = (PlayerSettingsStorage.loadDesktopBackBufferMb()
+            ?: DEFAULT_DESKTOP_BACK_BUFFER_MB).coerceIn(0, MAX_DESKTOP_BACK_BUFFER_MB)
+        desktopReadaheadSecs = (PlayerSettingsStorage.loadDesktopReadaheadSecs()
+            ?: DEFAULT_DESKTOP_READAHEAD_SECS).coerceIn(1, MAX_DESKTOP_READAHEAD_SECS)
+        parallelConnectionsEnabled = PlayerSettingsStorage.loadParallelConnectionsEnabled() ?: false
+        parallelConnectionCount = (PlayerSettingsStorage.loadParallelConnectionCount()
+            ?: DEFAULT_PARALLEL_CONNECTION_COUNT).coerceIn(MIN_PARALLEL_CONNECTION_COUNT, MAX_PARALLEL_CONNECTION_COUNT)
+        parallelChunkSizeMb = (PlayerSettingsStorage.loadParallelChunkSizeMb()
+            ?: DEFAULT_PARALLEL_CHUNK_SIZE_MB).coerceIn(MIN_PARALLEL_CHUNK_SIZE_MB, MAX_PARALLEL_CHUNK_SIZE_MB)
         streamAutoPlayMode = PlayerSettingsStorage.loadStreamAutoPlayMode()
             ?.let { runCatching { StreamAutoPlayMode.valueOf(it) }.getOrNull() }
             ?: StreamAutoPlayMode.MANUAL
@@ -1100,6 +1150,67 @@ object PlayerSettingsRepository {
         PlayerSettingsStorage.saveTargetBufferSizeMb(coerced)
     }
 
+    fun setDesktopCustomBufferEnabled(enabled: Boolean) {
+        ensureLoaded()
+        if (desktopCustomBufferEnabled == enabled) return
+        desktopCustomBufferEnabled = enabled
+        publish()
+        PlayerSettingsStorage.saveDesktopCustomBufferEnabled(enabled)
+    }
+
+    fun setDesktopForwardBufferMb(value: Int) {
+        ensureLoaded()
+        val coerced = value.coerceIn(MIN_DESKTOP_FORWARD_BUFFER_MB, MAX_DESKTOP_FORWARD_BUFFER_MB)
+        if (desktopForwardBufferMb == coerced) return
+        desktopForwardBufferMb = coerced
+        publish()
+        PlayerSettingsStorage.saveDesktopForwardBufferMb(coerced)
+    }
+
+    fun setDesktopBackBufferMb(value: Int) {
+        ensureLoaded()
+        val coerced = value.coerceIn(0, MAX_DESKTOP_BACK_BUFFER_MB)
+        if (desktopBackBufferMb == coerced) return
+        desktopBackBufferMb = coerced
+        publish()
+        PlayerSettingsStorage.saveDesktopBackBufferMb(coerced)
+    }
+
+    fun setDesktopReadaheadSecs(value: Int) {
+        ensureLoaded()
+        val coerced = value.coerceIn(1, MAX_DESKTOP_READAHEAD_SECS)
+        if (desktopReadaheadSecs == coerced) return
+        desktopReadaheadSecs = coerced
+        publish()
+        PlayerSettingsStorage.saveDesktopReadaheadSecs(coerced)
+    }
+
+    fun setParallelConnectionsEnabled(enabled: Boolean) {
+        ensureLoaded()
+        if (parallelConnectionsEnabled == enabled) return
+        parallelConnectionsEnabled = enabled
+        publish()
+        PlayerSettingsStorage.saveParallelConnectionsEnabled(enabled)
+    }
+
+    fun setParallelConnectionCount(value: Int) {
+        ensureLoaded()
+        val coerced = value.coerceIn(MIN_PARALLEL_CONNECTION_COUNT, MAX_PARALLEL_CONNECTION_COUNT)
+        if (parallelConnectionCount == coerced) return
+        parallelConnectionCount = coerced
+        publish()
+        PlayerSettingsStorage.saveParallelConnectionCount(coerced)
+    }
+
+    fun setParallelChunkSizeMb(value: Int) {
+        ensureLoaded()
+        val coerced = value.coerceIn(MIN_PARALLEL_CHUNK_SIZE_MB, MAX_PARALLEL_CHUNK_SIZE_MB)
+        if (parallelChunkSizeMb == coerced) return
+        parallelChunkSizeMb = coerced
+        publish()
+        PlayerSettingsStorage.saveParallelChunkSizeMb(coerced)
+    }
+
     fun setVodCacheEnabled(enabled: Boolean) {
         ensureLoaded()
         if (vodCacheEnabled == enabled) return
@@ -1577,6 +1688,13 @@ object PlayerSettingsRepository {
             bufferForPlaybackAfterRebufferMs = bufferForPlaybackAfterRebufferMs,
             backBufferDurationMs = backBufferDurationMs,
             targetBufferSizeMb = targetBufferSizeMb,
+            desktopCustomBufferEnabled = desktopCustomBufferEnabled,
+            desktopForwardBufferMb = desktopForwardBufferMb,
+            desktopBackBufferMb = desktopBackBufferMb,
+            desktopReadaheadSecs = desktopReadaheadSecs,
+            parallelConnectionsEnabled = parallelConnectionsEnabled,
+            parallelConnectionCount = parallelConnectionCount,
+            parallelChunkSizeMb = parallelChunkSizeMb,
             vodCacheEnabled = vodCacheEnabled,
             vodCacheSizeMode = vodCacheSizeMode,
             vodCacheSizeMb = vodCacheSizeMb,

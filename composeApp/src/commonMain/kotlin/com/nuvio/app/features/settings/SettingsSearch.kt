@@ -744,6 +744,11 @@ internal fun settingsSearchEntries(
                     add(PlaybackSearchRow("exo-native-memory", stringResource(Res.string.settings_playback_exo_native_memory), stringResource(Res.string.settings_playback_exo_native_memory_description), page = SettingsPage.PlaybackBuffer))
                     add(PlaybackSearchRow("custom-buffers", stringResource(Res.string.settings_playback_buffer_custom), stringResource(Res.string.settings_playback_buffer_custom_description), page = SettingsPage.PlaybackBuffer))
                     add(PlaybackSearchRow("vod-cache", stringResource(Res.string.settings_playback_vod_cache), stringResource(Res.string.settings_playback_vod_cache_description), page = SettingsPage.PlaybackBuffer))
+                } else {
+                    add(PlaybackSearchRow("desktop-custom-buffer", stringResource(Res.string.settings_playback_desktop_buffer_custom), stringResource(Res.string.settings_playback_desktop_buffer_custom_description), page = SettingsPage.PlaybackBuffer))
+                    add(PlaybackSearchRow("parallel-connections", stringResource(Res.string.settings_playback_parallel_connections), stringResource(Res.string.settings_playback_parallel_connections_description), page = SettingsPage.PlaybackBuffer))
+                    add(PlaybackSearchRow("parallel-connection-count", stringResource(Res.string.settings_playback_parallel_connection_count), page = SettingsPage.PlaybackBuffer))
+                    add(PlaybackSearchRow("parallel-chunk-size", stringResource(Res.string.settings_playback_parallel_chunk_size), page = SettingsPage.PlaybackBuffer))
                 }
                 if (!isDesktop) {
                     add(PlaybackSearchRow("night-mode", stringResource(Res.string.settings_playback_night_mode), stringResource(Res.string.settings_playback_night_mode_description), page = SettingsPage.PlaybackAudio))

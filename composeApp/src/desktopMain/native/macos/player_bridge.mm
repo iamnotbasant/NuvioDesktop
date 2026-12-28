@@ -137,6 +137,9 @@ static jstring javaStringFromNSString(JNIEnv *env, NSString *value) {
           initialProgressFraction:(float)initialProgressFraction
                       controlsUrl:(NSString *)controlsUrl
                    decoderPriority:(int)decoderPriority
+                    forwardCacheMb:(int)forwardCacheMb
+                       backCacheMb:(int)backCacheMb
+                     readaheadSecs:(int)readaheadSecs
                            javaVm:(JavaVM *)javaVm
                         eventSink:(jobject)eventSink
                       eventMethod:(jmethodID)eventMethod
@@ -1192,6 +1195,9 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
           initialProgressFraction:(float)initialProgressFraction
                       controlsUrl:(NSString *)controlsUrl
                    decoderPriority:(int)decoderPriority
+                    forwardCacheMb:(int)forwardCacheMb
+                       backCacheMb:(int)backCacheMb
+                     readaheadSecs:(int)readaheadSecs
                            javaVm:(JavaVM *)javaVm
                         eventSink:(jobject)eventSink
                       eventMethod:(jmethodID)eventMethod
@@ -1297,7 +1303,10 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
                 playWhenReady:playWhenReady
              initialPositionMs:initialPositionMs
        initialProgressFraction:initialProgressFraction
-              decoderPriority:decoderPriority];
+              decoderPriority:decoderPriority
+               forwardCacheMb:forwardCacheMb
+                  backCacheMb:backCacheMb
+                readaheadSecs:readaheadSecs];
     _timer = [NSTimer scheduledTimerWithTimeInterval:0.5
                                              target:self
                                            selector:@selector(syncControls)
@@ -1747,7 +1756,10 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
               playWhenReady:(BOOL)playWhenReady
            initialPositionMs:(long long)initialPositionMs
      initialProgressFraction:(float)initialProgressFraction
-            decoderPriority:(int)decoderPriority {
+            decoderPriority:(int)decoderPriority
+             forwardCacheMb:(int)forwardCacheMb
+                backCacheMb:(int)backCacheMb
+              readaheadSecs:(int)readaheadSecs {
     // libmpv requires LC_NUMERIC=C: non-"C" locales that use comma decimals
     // make mpv_create fail. The JVM formats numbers through java.util.Locale,
     // so this C-level change does not affect Java number formatting.
@@ -1793,7 +1805,17 @@ static void setMpvOptionString(mpv_handle *mpv, const char *name, const char *va
     setMpvOptionString(_mpv, "tone-mapping", "auto");
     setMpvOptionString(_mpv, "hdr-compute-peak", "no");
     setMpvOptionString(_mpv, "dither-depth", "auto");
-    setMpvOptionString(_mpv, "demuxer-max-bytes", "150MiB");
+    // Buffer & Network settings (Settings -> Playback -> Buffer and cache).
+    setMpvOptionString(
+        _mpv, "demuxer-max-bytes",
+        (std::to_string(forwardCacheMb > 0 ? forwardCacheMb : 150) + "MiB").c_str());
+    setMpvOptionString(
+        _mpv, "demuxer-max-back-bytes",
+        (std::to_string(backCacheMb >= 0 ? backCacheMb : 50) + "MiB").c_str());
+    if (readaheadSecs > 0) {
+        setMpvOptionString(_mpv, "demuxer-readahead-secs", std::to_string(readaheadSecs).c_str());
+    }
+    setMpvOptionString(_mpv, "demuxer-seekable-cache", "yes");
     setMpvOptionString(
         _mpv,
         "stream-lavf-o",
@@ -3433,6 +3455,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_create(
     jint decoderPriority,
     jboolean nvidiaRtxSuperResolutionEnabled,
     jboolean /*nvidiaRtxHdrEnabled*/,
+    jint forwardCacheMb,
+    jint backCacheMb,
+    jint readaheadSecs,
     jobject eventSink
 ) {
     NSView *hostView = (__bridge NSView *)(void *)(intptr_t)hostViewPtr;
@@ -3483,6 +3508,9 @@ Java_com_nuvio_app_features_player_desktop_NativePlayerBridge_create(
           initialProgressFraction:initialProgressFraction
                      controlsUrl:[NSString stringWithUTF8String:controls.c_str()]
                  decoderPriority:decoderPriority
+                  forwardCacheMb:forwardCacheMb
+                     backCacheMb:backCacheMb
+                   readaheadSecs:readaheadSecs
                           javaVm:javaVm
                        eventSink:eventSinkRef
                      eventMethod:eventMethod

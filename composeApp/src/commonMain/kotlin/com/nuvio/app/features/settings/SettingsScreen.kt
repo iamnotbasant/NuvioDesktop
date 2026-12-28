@@ -139,7 +139,7 @@ private fun SettingsPage.isEnabledByPolicy(): Boolean =
         SettingsPage.Usenet, SettingsPage.UsenetSorting, SettingsPage.UsenetDiagnostics, SettingsPage.UsenetStats ->
             UsenetRepository.isSupported
         SettingsPage.PlaybackPlayer -> playerSelectionAvailable
-        SettingsPage.PlaybackBuffer -> !isIos && !isDesktop
+        SettingsPage.PlaybackBuffer -> !isIos
         SettingsPage.Notifications -> AppFeaturePolicy.notificationsEnabled
         else -> true
     }

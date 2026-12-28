@@ -84,6 +84,13 @@ actual object PlayerSettingsStorage {
     private const val bufferForPlaybackAfterRebufferMsKey = "buffer_for_playback_after_rebuffer_ms"
     private const val backBufferDurationMsKey = "back_buffer_duration_ms"
     private const val targetBufferSizeMbKey = "target_buffer_size_mb"
+    private const val desktopCustomBufferEnabledKey = "desktop_custom_buffer_enabled"
+    private const val desktopForwardBufferMbKey = "desktop_forward_buffer_mb"
+    private const val desktopBackBufferMbKey = "desktop_back_buffer_mb"
+    private const val desktopReadaheadSecsKey = "desktop_readahead_secs"
+    private const val parallelConnectionsEnabledKey = "parallel_connections_enabled"
+    private const val parallelConnectionCountKey = "parallel_connection_count"
+    private const val parallelChunkSizeMbKey = "parallel_chunk_size_mb"
     private const val streamAutoPlayModeKey = "stream_auto_play_mode"
     private const val streamAutoPlaySourceKey = "stream_auto_play_source"
     private const val streamAutoPlaySelectedAddonsKey = "stream_auto_play_selected_addons"
@@ -937,6 +944,20 @@ actual object PlayerSettingsStorage {
     actual fun loadTargetBufferSizeMb(): Int? = loadInt(targetBufferSizeMbKey)
 
     actual fun saveTargetBufferSizeMb(value: Int) = saveInt(targetBufferSizeMbKey, value)
+    actual fun loadDesktopCustomBufferEnabled(): Boolean? = loadBoolean(desktopCustomBufferEnabledKey)
+    actual fun saveDesktopCustomBufferEnabled(enabled: Boolean) = saveBoolean(desktopCustomBufferEnabledKey, enabled)
+    actual fun loadDesktopForwardBufferMb(): Int? = loadInt(desktopForwardBufferMbKey)
+    actual fun saveDesktopForwardBufferMb(value: Int) = saveInt(desktopForwardBufferMbKey, value)
+    actual fun loadDesktopBackBufferMb(): Int? = loadInt(desktopBackBufferMbKey)
+    actual fun saveDesktopBackBufferMb(value: Int) = saveInt(desktopBackBufferMbKey, value)
+    actual fun loadDesktopReadaheadSecs(): Int? = loadInt(desktopReadaheadSecsKey)
+    actual fun saveDesktopReadaheadSecs(value: Int) = saveInt(desktopReadaheadSecsKey, value)
+    actual fun loadParallelConnectionsEnabled(): Boolean? = loadBoolean(parallelConnectionsEnabledKey)
+    actual fun saveParallelConnectionsEnabled(enabled: Boolean) = saveBoolean(parallelConnectionsEnabledKey, enabled)
+    actual fun loadParallelConnectionCount(): Int? = loadInt(parallelConnectionCountKey)
+    actual fun saveParallelConnectionCount(value: Int) = saveInt(parallelConnectionCountKey, value)
+    actual fun loadParallelChunkSizeMb(): Int? = loadInt(parallelChunkSizeMbKey)
+    actual fun saveParallelChunkSizeMb(value: Int) = saveInt(parallelChunkSizeMbKey, value)
 
     actual fun loadStreamAutoPlayMode(): String? {
         val defaults = NSUserDefaults.standardUserDefaults

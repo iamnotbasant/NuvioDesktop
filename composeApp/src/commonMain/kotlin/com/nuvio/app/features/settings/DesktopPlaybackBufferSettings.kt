@@ -1,0 +1,122 @@
+package com.nuvio.app.features.settings
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
+import com.nuvio.app.features.player.MAX_DESKTOP_BACK_BUFFER_MB
+import com.nuvio.app.features.player.MAX_DESKTOP_FORWARD_BUFFER_MB
+import com.nuvio.app.features.player.MAX_DESKTOP_READAHEAD_SECS
+import com.nuvio.app.features.player.MAX_PARALLEL_CHUNK_SIZE_MB
+import com.nuvio.app.features.player.MAX_PARALLEL_CONNECTION_COUNT
+import com.nuvio.app.features.player.MIN_DESKTOP_FORWARD_BUFFER_MB
+import com.nuvio.app.features.player.MIN_PARALLEL_CHUNK_SIZE_MB
+import com.nuvio.app.features.player.MIN_PARALLEL_CONNECTION_COUNT
+import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.features.player.PlayerSettingsUiState
+import nuvio.composeapp.generated.resources.*
+import org.jetbrains.compose.resources.stringResource
+
+/**
+ * Buffer & Network settings for the desktop (MPV) player: how much of the stream is
+ * kept in memory, and whether progressive streams are fetched over several parallel
+ * range connections. Mirrors the Android TV options of the same name.
+ */
+@Composable
+internal fun DesktopPlaybackBufferSettings(
+    isTablet: Boolean,
+    settings: PlayerSettingsUiState,
+) {
+    val optionsEnabled = !settings.externalPlayerEnabled
+    Column(verticalArrangement = Arrangement.spacedBy(if (isTablet) 18.dp else 12.dp)) {
+        SettingsSection(
+            title = stringResource(Res.string.settings_playback_page_buffer),
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_playback_desktop_buffer_custom),
+                    description = stringResource(Res.string.settings_playback_desktop_buffer_custom_description),
+                    checked = settings.desktopCustomBufferEnabled,
+                    enabled = optionsEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = PlayerSettingsRepository::setDesktopCustomBufferEnabled,
+                )
+                if (settings.desktopCustomBufferEnabled) {
+                    SettingsSliderRow(
+                        title = stringResource(Res.string.settings_playback_desktop_buffer_forward),
+                        value = settings.desktopForwardBufferMb
+                            .coerceIn(MIN_DESKTOP_FORWARD_BUFFER_MB, MAX_DESKTOP_FORWARD_BUFFER_MB),
+                        valueText = { megabytes ->
+                            stringResource(Res.string.settings_playback_vod_cache_size_value, megabytes)
+                        },
+                        valueRange = MIN_DESKTOP_FORWARD_BUFFER_MB..MAX_DESKTOP_FORWARD_BUFFER_MB,
+                        step = 50,
+                        isTablet = isTablet,
+                        enabled = optionsEnabled,
+                        onValueChange = PlayerSettingsRepository::setDesktopForwardBufferMb,
+                    )
+                    SettingsSliderRow(
+                        title = stringResource(Res.string.settings_playback_desktop_buffer_back),
+                        value = settings.desktopBackBufferMb.coerceIn(0, MAX_DESKTOP_BACK_BUFFER_MB),
+                        valueText = { megabytes ->
+                            stringResource(Res.string.settings_playback_vod_cache_size_value, megabytes)
+                        },
+                        valueRange = 0..MAX_DESKTOP_BACK_BUFFER_MB,
+                        step = 25,
+                        isTablet = isTablet,
+                        enabled = optionsEnabled,
+                        onValueChange = PlayerSettingsRepository::setDesktopBackBufferMb,
+                    )
+                    SettingsSliderRow(
+                        title = stringResource(Res.string.settings_playback_desktop_buffer_readahead),
+                        value = settings.desktopReadaheadSecs.coerceIn(1, MAX_DESKTOP_READAHEAD_SECS),
+                        valueText = { seconds ->
+                            stringResource(Res.string.settings_playback_buffer_seconds, seconds)
+                        },
+                        valueRange = 1..MAX_DESKTOP_READAHEAD_SECS,
+                        step = 1,
+                        isTablet = isTablet,
+                        enabled = optionsEnabled,
+                        onValueChange = PlayerSettingsRepository::setDesktopReadaheadSecs,
+                    )
+                }
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSwitchRow(
+                    title = stringResource(Res.string.settings_playback_parallel_connections),
+                    description = stringResource(Res.string.settings_playback_parallel_connections_description),
+                    checked = settings.parallelConnectionsEnabled,
+                    enabled = optionsEnabled,
+                    isTablet = isTablet,
+                    onCheckedChange = PlayerSettingsRepository::setParallelConnectionsEnabled,
+                )
+                if (settings.parallelConnectionsEnabled) {
+                    SettingsSliderRow(
+                        title = stringResource(Res.string.settings_playback_parallel_connection_count),
+                        value = settings.parallelConnectionCount
+                            .coerceIn(MIN_PARALLEL_CONNECTION_COUNT, MAX_PARALLEL_CONNECTION_COUNT),
+                        valueText = { count -> count.toString() },
+                        valueRange = MIN_PARALLEL_CONNECTION_COUNT..MAX_PARALLEL_CONNECTION_COUNT,
+                        step = 1,
+                        isTablet = isTablet,
+                        enabled = optionsEnabled,
+                        onValueChange = PlayerSettingsRepository::setParallelConnectionCount,
+                    )
+                    SettingsSliderRow(
+                        title = stringResource(Res.string.settings_playback_parallel_chunk_size),
+                        value = settings.parallelChunkSizeMb
+                            .coerceIn(MIN_PARALLEL_CHUNK_SIZE_MB, MAX_PARALLEL_CHUNK_SIZE_MB),
+                        valueText = { megabytes ->
+                            stringResource(Res.string.settings_playback_vod_cache_size_value, megabytes)
+                        },
+                        valueRange = MIN_PARALLEL_CHUNK_SIZE_MB..MAX_PARALLEL_CHUNK_SIZE_MB,
+                        step = 1,
+                        isTablet = isTablet,
+                        enabled = optionsEnabled,
+                        onValueChange = PlayerSettingsRepository::setParallelChunkSizeMb,
+                    )
+                }
+            }
+        }
+    }
+}

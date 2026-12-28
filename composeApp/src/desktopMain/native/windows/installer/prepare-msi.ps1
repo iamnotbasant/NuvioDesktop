@@ -31,15 +31,16 @@ function Assert-Value($Sql, $Expected) {
     }
 }
 
-Assert-Value 'SELECT `Value` FROM `Property` WHERE `Property` = ''UpgradeCode''' '{395990EE-9B8A-3548-922C-E7A23A495B8D}'
-Assert-Value 'SELECT `Property` FROM `WixRemoveFolderEx`' 'RM_RF48431AECBD69377EA800D62616352F20'
+Assert-Value 'SELECT `Value` FROM `Property` WHERE `Property` = ''UpgradeCode''' '{B99B02FF-2711-4ADC-B060-08AA7191F97B}'
 Assert-Value 'SELECT `Action` FROM `CustomAction` WHERE `Source` = ''WixCA''' 'WixRemoveFoldersEx'
 Assert-Value 'SELECT `Sequence` FROM `InstallExecuteSequence` WHERE `Action` = ''InstallInitialize''' '1500'
 Assert-Value 'SELECT `Sequence` FROM `InstallExecuteSequence` WHERE `Action` = ''ProcessComponents''' '1600'
 Assert-Value 'SELECT `Sequence` FROM `InstallExecuteSequence` WHERE `Action` = ''CreateShortcuts''' '4500'
 
 $component = Invoke-Query 'SELECT `Component_` FROM `WixRemoveFolderEx`'
-$lookup = Invoke-Query 'SELECT `Signature_` FROM `AppSearch` WHERE `Property` = ''RM_RF48431AECBD69377EA800D62616352F20'''
+$removeFolderProperty = Invoke-Query 'SELECT `Property` FROM `WixRemoveFolderEx`'
+if (!$removeFolderProperty) { throw 'Missing jpackage cleanup property' }
+$lookup = Invoke-Query ('SELECT `Signature_` FROM `AppSearch` WHERE `Property` = ''{0}''' -f $removeFolderProperty)
 if (!$component -or !$lookup) { throw 'Missing jpackage cleanup identifiers' }
 
 Invoke-Query 'DELETE FROM `InstallExecuteSequence` WHERE `Action` = ''WixRemoveFoldersEx'''
@@ -66,8 +67,8 @@ Invoke-Query 'INSERT INTO `CustomAction` (`Action`, `Type`, `Source`, `Target`) 
 Invoke-Query 'INSERT INTO `InstallExecuteSequence` (`Action`, `Condition`, `Sequence`) VALUES (''SaveShortcutIcon'', ''NOT Installed'', 1505)'
 Invoke-Query 'INSERT INTO `InstallExecuteSequence` (`Action`, `Condition`, `Sequence`) VALUES (''RestoreShortcutIcon'', ''NOT Installed AND RestoreShortcutIcon'', 4510)'
 
-Invoke-Query 'INSERT INTO `CustomAction` (`Action`, `Type`, `Target`) VALUES (''RejectSharedFolder'', 19, ''Choose a dedicated folder named Nuvio, for example C:\Program Files\Nuvio.'')'
-Invoke-Query 'INSERT INTO `InstallExecuteSequence` (`Action`, `Condition`, `Sequence`) VALUES (''RejectSharedFolder'', ''NOT Installed AND NOT (INSTALLDIR ~>> "\Nuvio\")'', 1390)'
+Invoke-Query 'INSERT INTO `CustomAction` (`Action`, `Type`, `Target`) VALUES (''RejectSharedFolder'', 19, ''Choose a dedicated folder named Nuvio Enhanced, for example C:\Program Files\Nuvio Enhanced.'')'
+Invoke-Query 'INSERT INTO `InstallExecuteSequence` (`Action`, `Condition`, `Sequence`) VALUES (''RejectSharedFolder'', ''NOT Installed AND NOT (INSTALLDIR ~>> "\Nuvio Enhanced\")'', 1390)'
 
 Assert-Value 'SELECT `Sequence` FROM `InstallExecuteSequence` WHERE `Action` = ''RemoveExistingProducts''' '1530'
 if ((Invoke-Query 'SELECT `Action` FROM `InstallExecuteSequence`' | Where-Object { $_ -match 'RemoveFoldersEx' }) -or
