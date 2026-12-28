@@ -95,6 +95,7 @@ object PlayerLaunchStore {
             "Stream",
             "Picked stream for '${launch.title}' from ${launch.providerName}: " +
                 "${launch.streamTitle}" +
+                (launch.streamSubtitle?.takeIf { it.isNotBlank() }?.let { " | $it" } ?: "") +
                 (launch.streamType?.let { " [$it]" } ?: "") +
                 (if (launch.sourceAutoSelected) " (auto-picked)" else " (picked by hand)") +
                 (if (launch.sourceFromLinkCache) " (reused last link)" else ""),

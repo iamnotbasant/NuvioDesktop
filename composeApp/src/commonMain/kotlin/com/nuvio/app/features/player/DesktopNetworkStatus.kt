@@ -84,6 +84,15 @@ object DesktopNetworkStatusRepository {
     fun publish(status: DesktopNetworkStatus?) {
         val previous = _status.value
         _status.value = status
+        if (status != null && status.parallelState == ParallelPlaybackState.Active) {
+            ActivityLog.logThrottled(
+                "download-speed",
+                "Player",
+                "Download speed ${formatP2pSpeed(status.downloadBytesPerSec)}, " +
+                    "loaded ${formatP2pMegabytes(status.downloadedBytes)} so far",
+                5_000L,
+            )
+        }
         if (status != null && status.parallelState != previous?.parallelState) {
             ActivityLog.log(
                 "Player",

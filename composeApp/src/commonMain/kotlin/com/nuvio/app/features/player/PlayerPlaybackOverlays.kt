@@ -139,7 +139,7 @@ internal fun BoxScope.PlayerPlaybackOverlays(
         val positionMs = playbackSnapshot.positionMs
         val nowMs = ActivityLog.nowMs()
         val lastPosition = activityLastPositionMs
-        if (lastPosition != null && playbackSnapshot.isPlaying) {
+        if (lastPosition != null && playbackSnapshot.isPlaying && !activityWasLoading) {
             val expectedMs = lastPosition + (nowMs - activityLastPositionAtMs)
             val jumpMs = positionMs - expectedMs
             if (kotlin.math.abs(jumpMs) > 4_000L) {

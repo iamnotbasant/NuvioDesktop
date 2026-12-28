@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.activity.ActivityLog
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
@@ -290,6 +291,15 @@ internal fun PlayerScreenRuntime.switchToP2pSourceStream(stream: StreamItem) {
     activeInitialProgressFraction = null
     showSourcesPanel = false
     controlsVisible = true
+    ActivityLog.markStreamSelected()
+    ActivityLog.log(
+        "Stream",
+        "Switched stream in player to '${stream.streamLabel}'" +
+            (stream.streamSubtitle?.takeIf { it.isNotBlank() }?.let { " | $it" } ?: "") +
+            " from ${stream.addonName}" +
+            (stream.streamType?.let { " [$it]" } ?: "") +
+            " (was at ${currentPositionMs / 1000L}s)",
+    )
     PlayerStreamsRepository.pauseSearchForPlayback()
 }
 
