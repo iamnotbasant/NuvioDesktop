@@ -148,40 +148,27 @@ internal fun DesktopNetworkStatusPill(
         Row(
             modifier = Modifier
                 .background(
-                    color = Color.Black.copy(alpha = 0.7f),
-                    shape = RoundedCornerShape(8.dp),
+                    color = Color.Black.copy(alpha = 0.55f),
+                    shape = RoundedCornerShape(999.dp),
                 )
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 10.dp, vertical = 5.dp),
         ) {
+            // Kept tiny on purpose: just speed + buffered seconds. The full
+            // detail (Parallel state, MB loaded) lives in stream info + log.
+            val label = when (current.parallelState) {
+                ParallelPlaybackState.Active -> "↓ ${formatP2pSpeed(current.downloadBytesPerSec)}"
+                ParallelPlaybackState.Checking -> "…"
+                ParallelPlaybackState.Off -> "Parallel OFF"
+                else -> "Buffer only"
+            }
             Text(
-                text = parallelPlaybackStateLabel(current),
-                color = if (current.parallelState == ParallelPlaybackState.Active) {
-                    Color(0xFF4CAF50)
-                } else {
-                    Color.White
-                },
+                text = label,
+                color = Color.White,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
             )
-            if (current.parallelState == ParallelPlaybackState.Active) {
-                Text(
-                    text = " · ↓ ${formatP2pSpeed(current.downloadBytesPerSec)}",
-                    color = Color.White,
-                    fontSize = 11.sp,
-                )
-                if (current.downloadedBytes > 0L) {
-                    Text(
-                        text = " · " + stringResource(
-                            Res.string.player_network_downloaded,
-                            formatP2pMegabytes(current.downloadedBytes),
-                        ),
-                        color = Color.White.copy(alpha = 0.78f),
-                        fontSize = 11.sp,
-                    )
-                }
-            }
             Text(
-                text = " · " + stringResource(Res.string.player_network_buffered_ahead, bufferedAheadSecs),
+                text = " · ${bufferedAheadSecs}s",
                 color = Color.White.copy(alpha = 0.78f),
                 fontSize = 11.sp,
             )

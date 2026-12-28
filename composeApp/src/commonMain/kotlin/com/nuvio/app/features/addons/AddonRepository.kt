@@ -1,5 +1,6 @@
 package com.nuvio.app.features.addons
 
+import com.nuvio.app.core.activity.ActivityLog
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.auth.AuthRepository
 import com.nuvio.app.core.auth.AuthState
@@ -246,6 +247,7 @@ object AddonRepository {
         }
         persist()
         pushToServer()
+        ActivityLog.log("Addons", "Installed addon '${manifest.name}'")
         return AddAddonResult.Success(manifest)
     }
 
@@ -261,6 +263,7 @@ object AddonRepository {
         if (!changed) return
         persist()
         pushToServer()
+        ActivityLog.log("Addons", "Removed an addon")
     }
 
     fun moveAddon(fromIndex: Int, toIndex: Int): Boolean {

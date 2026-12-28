@@ -1,5 +1,6 @@
 package com.nuvio.app.features.player
 
+import com.nuvio.app.core.activity.ActivityLog
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.isDesktop
 import com.nuvio.app.features.player.skip.AutoSkipSegmentType
@@ -1166,6 +1167,7 @@ object PlayerSettingsRepository {
         desktopCustomBufferEnabled = enabled
         publish()
         PlayerSettingsStorage.saveDesktopCustomBufferEnabled(enabled)
+        ActivityLog.log("Settings", "Custom Buffer ${if (enabled) "ON" else "OFF"}")
     }
 
     fun setDesktopForwardBufferMb(value: Int) {
@@ -1175,6 +1177,7 @@ object PlayerSettingsRepository {
         desktopForwardBufferMb = coerced
         publish()
         PlayerSettingsStorage.saveDesktopForwardBufferMb(coerced)
+        ActivityLog.logThrottled("forward-buffer", "Settings", "Forward Buffer set to $coerced MB")
     }
 
     fun setDesktopBackBufferMb(value: Int) {
@@ -1184,6 +1187,7 @@ object PlayerSettingsRepository {
         desktopBackBufferMb = coerced
         publish()
         PlayerSettingsStorage.saveDesktopBackBufferMb(coerced)
+        ActivityLog.logThrottled("back-buffer", "Settings", "Back Buffer set to $coerced MB")
     }
 
     fun setDesktopReadaheadSecs(value: Int) {
@@ -1193,6 +1197,7 @@ object PlayerSettingsRepository {
         desktopReadaheadSecs = coerced
         publish()
         PlayerSettingsStorage.saveDesktopReadaheadSecs(coerced)
+        ActivityLog.logThrottled("readahead", "Settings", "Read Ahead set to ${coerced}s")
     }
 
     fun setParallelConnectionsEnabled(enabled: Boolean) {
@@ -1201,6 +1206,7 @@ object PlayerSettingsRepository {
         parallelConnectionsEnabled = enabled
         publish()
         PlayerSettingsStorage.saveParallelConnectionsEnabled(enabled)
+        ActivityLog.log("Settings", "Parallel Connections ${if (enabled) "ON" else "OFF"}")
     }
 
     fun setParallelConnectionCount(value: Int) {
@@ -1210,6 +1216,7 @@ object PlayerSettingsRepository {
         parallelConnectionCount = coerced
         publish()
         PlayerSettingsStorage.saveParallelConnectionCount(coerced)
+        ActivityLog.logThrottled("parallel-count", "Settings", "Parallel connection count set to $coerced")
     }
 
     fun setParallelChunkSizeMb(value: Int) {
@@ -1219,6 +1226,7 @@ object PlayerSettingsRepository {
         parallelChunkSizeMb = coerced
         publish()
         PlayerSettingsStorage.saveParallelChunkSizeMb(coerced)
+        ActivityLog.logThrottled("parallel-chunk", "Settings", "Parallel chunk size set to $coerced MB")
     }
 
     /** Applies the Slow Net preset: custom buffer + parallel connections, tuned values. */
@@ -1239,6 +1247,7 @@ object PlayerSettingsRepository {
         PlayerSettingsStorage.saveParallelConnectionsEnabled(true)
         PlayerSettingsStorage.saveParallelConnectionCount(SLOW_NET_PARALLEL_CONNECTION_COUNT)
         PlayerSettingsStorage.saveParallelChunkSizeMb(SLOW_NET_PARALLEL_CHUNK_SIZE_MB)
+        ActivityLog.log("Settings", "Slow Net Preset applied (500 MB forward, 50 MB back, 60s read ahead, Parallel 4 x 4 MB)")
     }
 
     fun setVodCacheEnabled(enabled: Boolean) {

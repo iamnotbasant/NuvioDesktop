@@ -132,6 +132,40 @@ internal fun BoxScope.PlayerPlaybackOverlays(
         activityWasPlaying = playing
     }
 
+    var activityLastPositionMs by remember(title) { mutableStateOf<Long?>(null) }
+    var activityLastPositionAtMs by remember(title) { mutableStateOf(0L) }
+    var activityLastPlaybackSpeed by remember(title) { mutableStateOf<Float?>(null) }
+    LaunchedEffect(playbackSnapshot.positionMs, playbackSnapshot.playbackSpeed, title) {
+        val positionMs = playbackSnapshot.positionMs
+        val nowMs = ActivityLog.nowMs()
+        val lastPosition = activityLastPositionMs
+        if (lastPosition != null && playbackSnapshot.isPlaying) {
+            val expectedMs = lastPosition + (nowMs - activityLastPositionAtMs)
+            val jumpMs = positionMs - expectedMs
+            if (kotlin.math.abs(jumpMs) > 4_000L) {
+                ActivityLog.log(
+                    "Player",
+                    "Seeked ${if (jumpMs > 0) "forward" else "back"} " +
+                        "${formatDurationMs(kotlin.math.abs(jumpMs))} " +
+                        "(now at ${formatDurationMs(positionMs)} of ${formatDurationMs(playbackSnapshot.durationMs)})",
+                )
+            }
+        }
+        activityLastPositionMs = positionMs
+        activityLastPositionAtMs = nowMs
+        val speed = playbackSnapshot.playbackSpeed
+        val lastSpeed = activityLastPlaybackSpeed
+        if (lastSpeed != null && speed != lastSpeed && speed > 0f) {
+            ActivityLog.log("Player", "Playback speed changed to ${speed}x")
+        }
+        if (speed > 0f) activityLastPlaybackSpeed = speed
+    }
+    LaunchedEffect(controlsVisible, title) {
+        if (controlsVisible) {
+            ActivityLog.logThrottled("controls-hover", "Player", "Player controls shown (hover)", 5_000L)
+        }
+    }
+
     AnimatedVisibility(
         visible = playerControlsLocked && lockedOverlayVisible,
         enter = fadeIn(),

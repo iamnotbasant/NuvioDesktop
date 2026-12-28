@@ -183,6 +183,7 @@ import com.nuvio.app.features.streams.StreamLaunch
 import com.nuvio.app.features.streams.PlaybackAvailability
 import com.nuvio.app.features.streams.rememberPlaybackAvailability
 import com.nuvio.app.features.streams.StreamLaunchStore
+import com.nuvio.app.features.search.SearchRepository
 import com.nuvio.app.features.streams.StreamsRepository
 import com.nuvio.app.features.tracking.RewatchPromptHost
 import com.nuvio.app.features.tracking.TrackingLibraryTab
@@ -344,6 +345,76 @@ internal fun MainAppContent(
                     }
                 }
                 metaWasLoading = state.isLoading
+            }
+        }
+        LaunchedEffect(Unit) {
+            var lastAuthName: String? = null
+            AuthRepository.state.collect { state ->
+                val name = when (state) {
+                    is AuthState.Authenticated -> "Signed in"
+                    AuthState.Unauthenticated -> "Signed out"
+                    AuthState.Loading -> "Checking sign-in"
+                }
+                if (name != lastAuthName) {
+                    lastAuthName = name
+                    ActivityLog.log("Account", name)
+                }
+            }
+        }
+        LaunchedEffect(Unit) {
+            var lastProfileName: String? = null
+            ProfileRepository.state.collect { state ->
+                val name = state.activeProfile?.name
+                if (name != null && name != lastProfileName) {
+                    lastProfileName = name
+                    ActivityLog.log("Profile", "Active profile: '$name'")
+                }
+            }
+        }
+        LaunchedEffect(Unit) {
+            var lastCondition: NetworkCondition? = null
+            NetworkStatusRepository.uiState.collect { state ->
+                if (state.condition != lastCondition) {
+                    lastCondition = state.condition
+                    ActivityLog.log("Network", "Internet condition: ${state.condition.name}")
+                }
+            }
+        }
+        LaunchedEffect(Unit) {
+            var searchStartedAtMs: Long? = null
+            var searchWasLoading = false
+            SearchRepository.uiState.collect { state ->
+                if (state.isLoading && !searchWasLoading) {
+                    searchStartedAtMs = ActivityLog.nowMs()
+                }
+                if (!state.isLoading && searchWasLoading) {
+                    val startedAt = searchStartedAtMs
+                    searchStartedAtMs = null
+                    val resultCount = state.sections.sumOf { it.items.size }
+                    if (startedAt != null) {
+                        ActivityLog.logTimed(
+                            "Search",
+                            "Search results ready: $resultCount titles" +
+                                (state.emptyStateReason?.let { " (${it.name})" } ?: ""),
+                            startedAt,
+                        )
+                    }
+                }
+                searchWasLoading = state.isLoading
+            }
+        }
+        LaunchedEffect(searchListState) {
+            var lastLoggedIndex = 0
+            snapshotFlow { searchListState.firstVisibleItemIndex }.collect { index ->
+                if (kotlin.math.abs(index - lastLoggedIndex) >= 10) {
+                    lastLoggedIndex = index
+                    ActivityLog.logThrottled(
+                        "search-scroll",
+                        "Scroll",
+                        "Scrolled search results to item $index",
+                        2_000L,
+                    )
+                }
             }
         }
         LaunchedEffect(Unit) {

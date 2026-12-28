@@ -17,7 +17,7 @@ import kotlin.time.TimeSource
  * never land in the log.
  */
 object ActivityLog {
-    private const val MAX_ENTRIES = 500
+    private const val MAX_ENTRIES = 1000
     private const val MAX_MESSAGE_CHARS = 240
 
     private val origin = TimeSource.Monotonic.markNow()
@@ -38,6 +38,19 @@ object ActivityLog {
     private var streamSelectedAtMs: Long? = null
 
     fun nowMs(): Long = origin.elapsedNow().inWholeMilliseconds
+
+    private val lastThrottledAtMs = mutableMapOf<String, Long>()
+
+    /** For things that fire many times a second (sliders, scrolling). */
+    fun logThrottled(key: String, category: String, message: String, minIntervalMs: Long = 1_500L) {
+        val now = nowMs()
+        synchronized(lock) {
+            val last = lastThrottledAtMs[key]
+            if (last != null && now - last < minIntervalMs) return
+            lastThrottledAtMs[key] = now
+        }
+        log(category, message)
+    }
 
     fun log(category: String, message: String) {
         val line = formatActivityLine(nowMs(), category, message)

@@ -1,6 +1,7 @@
 package com.nuvio.app.features.search
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.activity.ActivityLog
 import com.nuvio.app.core.i18n.localizedMediaTypeLabel
 import com.nuvio.app.features.addons.AddonCatalog
 import com.nuvio.app.features.addons.AddonExtraProperty
@@ -81,6 +82,9 @@ object SearchRepository {
         forceRefresh: Boolean = false,
     ) {
         val normalizedQuery = query.trim()
+        if (normalizedQuery.isNotBlank()) {
+            ActivityLog.logThrottled("search-query", "Search", "Searched for '$normalizedQuery'", 800L)
+        }
         if (normalizedQuery.isBlank()) {
             clear()
             return
