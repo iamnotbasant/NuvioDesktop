@@ -23,7 +23,7 @@ object SourceSpeedTest {
     private const val MAX_SOURCES = 5
 
     @Volatile
-    var speedByLabel: Map<String, Long> = emptyMap()
+    var speedBySourceKey: Map<String, Long> = emptyMap()
         private set
 
     suspend fun probeTop1080Sources(streams: List<StreamItem>) {
@@ -43,8 +43,8 @@ object SourceSpeedTest {
                     async { stream to probeOne(client, stream) }
                 }.awaitAll()
             }
-            speedByLabel = results
-                .mapNotNull { (stream, speed) -> speed?.let { stream.streamLabel to it } }
+            speedBySourceKey = results
+                .mapNotNull { (stream, speed) -> speed?.let { stream.sourceKey to it } }
                 .toMap()
             results.sortedByDescending { it.second ?: -1L }.forEachIndexed { index, (stream, speed) ->
                 ActivityLog.log(

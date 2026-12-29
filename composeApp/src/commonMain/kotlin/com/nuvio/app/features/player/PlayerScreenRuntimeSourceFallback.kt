@@ -8,6 +8,7 @@ import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
 import com.nuvio.app.features.streams.StreamAutoPlaySelector
 import com.nuvio.app.core.ui.NuvioToastController
+import com.nuvio.app.core.activity.ActivityLog
 import com.nuvio.app.features.streams.StreamItem
 import com.nuvio.app.isDesktop
 import com.nuvio.app.features.usenet.UsenetPlayback
@@ -58,6 +59,11 @@ internal fun PlayerScreenRuntime.playReplacementSource(stream: StreamItem, url: 
     currentStreamInfoHash = stream.infoHash
     showSourcesPanel = false
     controlsVisible = true
+    ActivityLog.sourceChanged(
+        stream.streamLabel + (stream.streamSubtitle?.let { " | $it" } ?: "") +
+            " from ${stream.addonName}",
+        "app fallback, previous source failed to start",
+    )
 }
 
 /** Shows [message] as the playback error unless the next matching source is tried instead. */
@@ -221,8 +227,19 @@ internal fun nextSourceFallbackCandidate(
             (failedInfoHash != null && stream.addonId == failedAddonId &&
                 stream.p2pInfoHash.equals(failedInfoHash, ignoreCase = true))
     }
+    // Desktop slow-net rescue: never fall back onto a huge file when a
+    // smaller 1080p copy exists, and try the smallest files first.
+    val preferred = if (isDesktop) {
+        val small1080 = untried.filter { stream ->
+            val text = (stream.streamLabel + " " + (stream.streamSubtitle ?: "")).lowercase()
+            "1080" in text && (stream.sizeBytes ?: Long.MAX_VALUE) <= 4_500_000_000L
+        }
+        (small1080.ifEmpty { untried }).sortedBy { it.sizeBytes ?: Long.MAX_VALUE }
+    } else {
+        untried
+    }
     return StreamAutoPlaySelector.evaluateAutoPlayStream(
-        streams = untried,
+        streams = preferred,
         mode = settings.streamAutoPlayMode,
         regexPattern = settings.streamAutoPlayRegex,
         source = settings.streamAutoPlaySource,

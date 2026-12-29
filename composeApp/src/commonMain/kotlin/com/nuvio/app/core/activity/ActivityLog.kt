@@ -18,7 +18,7 @@ import kotlin.time.TimeSource
  */
 object ActivityLog {
     private const val MAX_ENTRIES = 5000
-    private const val MAX_MESSAGE_CHARS = 240
+    private const val MAX_MESSAGE_CHARS = 400
 
     private val origin = TimeSource.Monotonic.markNow()
     private val lock = Any()
@@ -70,6 +70,29 @@ object ActivityLog {
     @Volatile
     var currentSourceLabel: String? = null
 
+    @Volatile
+    private var currentSourceSinceMs: Long? = null
+
+    /**
+     * Records every source change with who did it (user click, auto-switch,
+     * fallback) and how long the previous source actually played, so the
+     * log always answers "kon sa stream chala, kitni der, fir kisne badla".
+     */
+    fun sourceChanged(newLabel: String, how: String) {
+        val previous = currentSourceLabel
+        val since = currentSourceSinceMs
+        if (previous != null && since != null && previous != newLabel) {
+            log(
+                "Stream",
+                "Previous source played ${formatDurationMs((nowMs() - since).coerceAtLeast(0L))}: $previous",
+            )
+        }
+        currentSourceLabel = newLabel
+        currentSourceSinceMs = nowMs()
+        markStreamSelected()
+        log("Stream", "Now playing source ($how): $newLabel")
+    }
+
     fun markStreamSelected() {
         streamSelectedAtMs = nowMs()
     }
@@ -105,7 +128,7 @@ internal fun sanitizeActivityMessage(message: String): String =
         .replace(ACTIVITY_TOKEN_REGEX, "$1=[hidden]")
         .replace(Regex("""\s+"""), " ")
         .trim()
-        .take(240)
+        .take(400)
 
 internal fun formatDurationMs(durationMs: Long): String = when {
     durationMs < 1_000L -> "${durationMs}ms"

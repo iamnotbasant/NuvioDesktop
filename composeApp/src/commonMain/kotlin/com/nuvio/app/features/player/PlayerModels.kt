@@ -90,8 +90,11 @@ object PlayerLaunchStore {
         val launchId = nextLaunchId++
         launches[launchId] = LaunchEntry(launch)
         prune()
-        ActivityLog.markStreamSelected()
-        ActivityLog.currentSourceLabel = launch.streamTitle + (launch.streamSubtitle?.let { " | $it" } ?: "")
+        ActivityLog.sourceChanged(
+            launch.streamTitle + (launch.streamSubtitle?.let { " | $it" } ?: "") +
+                " from ${launch.providerName}",
+            if (launch.sourceAutoSelected) "auto-picked by app" else "selected by you",
+        )
         ActivityLog.log(
             "Stream",
             "Picked stream for '${launch.title}' from ${launch.providerName}: " +

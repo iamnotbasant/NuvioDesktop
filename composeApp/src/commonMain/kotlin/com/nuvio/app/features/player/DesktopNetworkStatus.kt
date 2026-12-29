@@ -78,6 +78,9 @@ data class DesktopNetworkStatus(
  * publishes here; on other platforms it stays null and nothing is shown.
  */
 object DesktopNetworkStatusRepository {
+    private var stateSinceMs: Long? = null
+    private var activeSinceMs: Long? = null
+    private var activeStartBytes: Long = 0L
     private val _status = MutableStateFlow<DesktopNetworkStatus?>(null)
     val status: StateFlow<DesktopNetworkStatus?> = _status.asStateFlow()
 
@@ -94,6 +97,28 @@ object DesktopNetworkStatusRepository {
             )
         }
         if (status != null && status.parallelState != previous?.parallelState) {
+            val nowMs = ActivityLog.nowMs()
+            val previousSince = stateSinceMs
+            if (previous != null && previousSince != null) {
+                val seconds = (nowMs - previousSince) / 1000L
+                ActivityLog.log(
+                    "Player",
+                    "Parallel state '${previous.parallelState}' lasted ${seconds}s" +
+                        if (previous.parallelState == ParallelPlaybackState.Active) {
+                            ", downloaded " +
+                                formatP2pMegabytes(
+                                    (status.downloadedBytes - activeStartBytes).coerceAtLeast(0L),
+                                ) + " in that time"
+                        } else {
+                            ""
+                        },
+                )
+            }
+            stateSinceMs = nowMs
+            if (status.parallelState == ParallelPlaybackState.Active) {
+                activeSinceMs = nowMs
+                activeStartBytes = status.downloadedBytes
+            }
             ActivityLog.log(
                 "Player",
                 when (status.parallelState) {

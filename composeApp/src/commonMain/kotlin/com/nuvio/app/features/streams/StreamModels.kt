@@ -57,6 +57,14 @@ data class StreamItem(
     val streamSubtitle: String?
         get() = description
 
+    /** Unique per source even when many sources share one label. */
+    val sourceKey: String
+        get() = streamLabel + "|" + (streamSubtitle ?: "") + "|" + addonName
+
+    /** File size in bytes parsed from the subtitle ("Size: 2.14 GB"), if present. */
+    val sizeBytes: Long?
+        get() = parseStreamSizeBytes(streamSubtitle)
+
     val directPlaybackUrl: String?
         get() = url?.trim()?.takeIf { it.isNotEmpty() }
 
@@ -363,4 +371,17 @@ data class StreamsUiState(
 
     val hasAnyStreams: Boolean
         get() = groups.any { it.streams.isNotEmpty() }
+}
+
+private val STREAM_SIZE_REGEX = Regex("""(?i)(\d+(?:\.\d+)?)\s*(GB|MB)""")
+
+internal fun parseStreamSizeBytes(text: String?): Long? {
+    val match = text?.let { STREAM_SIZE_REGEX.find(it) } ?: return null
+    val value = match.groupValues[1].toDoubleOrNull() ?: return null
+    val multiplier = if (match.groupValues[2].equals("GB", ignoreCase = true)) {
+        1024.0 * 1024 * 1024
+    } else {
+        1024.0 * 1024
+    }
+    return (value * multiplier).toLong()
 }

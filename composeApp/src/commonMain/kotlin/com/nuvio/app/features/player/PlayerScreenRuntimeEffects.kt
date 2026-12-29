@@ -519,7 +519,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
 @Composable
 private fun PlayerScreenRuntime.BindSlowSourceAutoSwitchEffect() {
     var autoSwitchAttempts by remember(title) { mutableStateOf(0) }
-    var triedSourceLabels by remember(title) { mutableStateOf<Set<String>>(emptySet()) }
+    var triedSourceKeys by remember(title) { mutableStateOf<Set<String>>(emptySet()) }
     LaunchedEffect(playbackSnapshot.isLoading, initialLoadCompleted, title) {
         if (!isDesktop) return@LaunchedEffect
         if (!playbackSnapshot.isLoading || !initialLoadCompleted) return@LaunchedEffect
@@ -527,21 +527,31 @@ private fun PlayerScreenRuntime.BindSlowSourceAutoSwitchEffect() {
         delay(25_000L)
         if (!playbackSnapshot.isLoading) return@LaunchedEffect
         val currentLabel = activeStreamTitle
-        val candidates = PlayerStreamsRepository.sourceState.value.allStreams
+        val currentKey = activeStream?.sourceKey
+        val allCandidates = PlayerStreamsRepository.sourceState.value.allStreams
             .filter { stream ->
                 val text = (stream.streamLabel + " " + (stream.streamSubtitle ?: "")).lowercase()
                 "1080" in text &&
-                    stream.streamLabel != currentLabel &&
-                    stream.streamLabel !in triedSourceLabels &&
+                    stream.sourceKey != currentKey &&
+                    stream.sourceKey !in triedSourceKeys &&
                     stream.playableDirectUrl != null
             }
-            .sortedByDescending { SourceSpeedTest.speedByLabel[it.streamLabel] ?: -1L }
+        // Smallest 1080p file first; a huge file never wins while a
+        // smaller copy exists. Measured speed breaks ties.
+        val smallCandidates = allCandidates.filter {
+            (it.sizeBytes ?: Long.MAX_VALUE) <= 4_500_000_000L
+        }
+        val candidates = (smallCandidates.ifEmpty { allCandidates })
+            .sortedWith(
+                compareBy<StreamItem> { it.sizeBytes ?: Long.MAX_VALUE }
+                    .thenByDescending { SourceSpeedTest.speedBySourceKey[it.sourceKey] ?: -1L },
+            )
         val next = candidates.firstOrNull() ?: run {
             ActivityLog.log("Player", "Buffering 25s+ but no other 1080p source to switch to")
             return@LaunchedEffect
         }
         autoSwitchAttempts++
-        triedSourceLabels = triedSourceLabels + next.streamLabel
+        triedSourceKeys = triedSourceKeys + next.sourceKey
         ActivityLog.log(
             "Player",
             "Buffering 25s+ on '$currentLabel', auto-switching to next 1080p source " +

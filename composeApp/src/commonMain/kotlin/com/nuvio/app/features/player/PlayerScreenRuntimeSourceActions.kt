@@ -291,15 +291,10 @@ internal fun PlayerScreenRuntime.switchToP2pSourceStream(stream: StreamItem) {
     activeInitialProgressFraction = null
     showSourcesPanel = false
     controlsVisible = true
-    ActivityLog.markStreamSelected()
-    ActivityLog.currentSourceLabel = stream.streamLabel + (stream.streamSubtitle?.let { " | $it" } ?: "")
-    ActivityLog.log(
-        "Stream",
-        "Switched stream in player to '${stream.streamLabel}'" +
-            (stream.streamSubtitle?.takeIf { it.isNotBlank() }?.let { " | $it" } ?: "") +
-            " from ${stream.addonName}" +
-            (stream.streamType?.let { " [$it]" } ?: "") +
-            " (was at ${currentPositionMs / 1000L}s)",
+    ActivityLog.sourceChanged(
+        stream.streamLabel + (stream.streamSubtitle?.let { " | $it" } ?: "") +
+            " from ${stream.addonName}",
+        "selected by you in player, was at ${currentPositionMs / 1000L}s",
     )
     PlayerStreamsRepository.pauseSearchForPlayback()
 }
@@ -418,6 +413,11 @@ internal fun PlayerScreenRuntime.switchToSource(
     activeInitialProgressFraction = null
     showSourcesPanel = false
     controlsVisible = true
+    ActivityLog.sourceChanged(
+        stream.streamLabel + (stream.streamSubtitle?.let { " | $it" } ?: "") +
+            " from ${stream.addonName}",
+        "switched in player, was at ${currentPositionMs / 1000L}s",
+    )
     PlayerStreamsRepository.pauseSearchForPlayback()
 }
 
