@@ -249,5 +249,6 @@ class DesktopDownloadResumeTest {
         status = DownloadStatus.Downloading,
         createdAtEpochMs = 0L,
         updatedAtEpochMs = 0L,
+        downloadDir = DesktopStorage.rootDir.resolve("downloads").toFile().absolutePath,
     )
 }

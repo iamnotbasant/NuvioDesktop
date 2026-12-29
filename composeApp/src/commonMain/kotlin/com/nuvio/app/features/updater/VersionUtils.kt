@@ -99,6 +99,9 @@ internal object VersionUtils {
             // 0.0.4; that one release is newer than the pre-reset builds.
             remote.major == 0L && remote.minor == 0L && remote.patch == 1L &&
                 localIsChangeCount && local.patch in 4L..9L -> true
+            remoteIsChangeCount && remote.patch in 4L..9L &&
+                local.major == 0L && local.minor == 0L && local.patch in 1L..3L &&
+                local.prerelease.isEmpty() -> false
             remoteIsChangeCount && localIsOldBeta -> true
             remoteIsOldBeta && localIsChangeCount -> false
             else -> null
