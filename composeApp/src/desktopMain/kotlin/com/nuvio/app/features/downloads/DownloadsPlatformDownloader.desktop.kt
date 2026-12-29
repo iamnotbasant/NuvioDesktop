@@ -135,7 +135,7 @@ internal actual object DownloadsPlatformDownloader {
             ?: localFileUri?.toLocalFileOrNull()?.name?.takeIf { it.isNotBlank() }
             ?: return null
         return File(downloadsDir, fileName).takeIf { it.exists() }?.toURI()?.toString()
-            ?: File(DesktopStorage.rootDir.resolve("downloads").toUri(), fileName)
+            ?: File(File(DesktopStorage.rootDir.resolve("downloads").toUri()), fileName)
                 .takeIf { it.exists() }?.toURI()?.toString()
     }
 
