@@ -100,7 +100,7 @@ private data class StoredHomeCatalogSettingsPayload(
 )
 
 object HomeCatalogSettingsRepository {
-    const val HERO_SOURCE_SELECTION_LIMIT = 2
+    const val HERO_SOURCE_SELECTION_LIMIT = 6
 
     private val json = Json {
         ignoreUnknownKeys = true

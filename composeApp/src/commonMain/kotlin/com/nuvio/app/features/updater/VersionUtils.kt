@@ -95,6 +95,10 @@ internal object VersionUtils {
         val remoteIsOldBeta = remote.prerelease.isNotEmpty()
         val localIsOldBeta = local.prerelease.isNotEmpty()
         return when {
+            // Fresh start 29 Dec 2026: display version reset to 0.0.1 after
+            // 0.0.4; that one release is newer than the pre-reset builds.
+            remote.major == 0L && remote.minor == 0L && remote.patch == 1L &&
+                localIsChangeCount && local.patch in 4L..9L -> true
             remoteIsChangeCount && localIsOldBeta -> true
             remoteIsOldBeta && localIsChangeCount -> false
             else -> null

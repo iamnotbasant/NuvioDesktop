@@ -6,6 +6,14 @@ import kotlin.test.Test
 
 class VersionUtilsTest {
     @Test
+    fun `fresh start 0_0_1 is newer than pre-reset 0_0_4`() {
+        assertTrue(VersionUtils.isRemoteNewer("v0.0.1", "0.0.4"))
+        assertTrue(VersionUtils.isRemoteNewerLegacy("v0.0.1", "0.0.4"))
+        assertFalse(VersionUtils.isRemoteNewer("v0.0.4", "0.0.1"))
+        assertTrue(VersionUtils.isRemoteNewer("v0.0.2", "0.0.1"))
+    }
+
+    @Test
     fun `stable release is newer than its prerelease`() {
         assertTrue(VersionUtils.isRemoteNewer("1.1.0", "1.1.0-rc.2"))
     }

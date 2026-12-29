@@ -20,7 +20,11 @@ import com.nuvio.app.features.collection.catalogRouteKey
 import com.nuvio.app.features.collection.findCollectionCatalog
 import com.nuvio.app.features.servers.ServerCatalog
 import com.nuvio.app.features.trakt.TraktPublicListSourceResolver
+import com.nuvio.app.features.watched.WatchedRepository
+import com.nuvio.app.features.watching.application.WatchingState
 import com.nuvio.app.features.watchprogress.CurrentDateProvider
+import com.nuvio.app.features.watchprogress.WatchProgressRepository
+import com.nuvio.app.features.watchprogress.continueWatchingEntries
 import com.nuvio.app.isDesktop
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -297,14 +301,51 @@ object HomeRepository {
         }
 
         val catalogHeroItems = if (snapshot.heroEnabled) {
-            val heroRandom = Random((requestKey?.hashCode() ?: 0).absoluteValue + 1)
-            currentDefinitions
-                .filter { definition -> preferences[definition.key]?.heroSourceEnabled != false }
-                .mapNotNull { definition -> cachedSections[definition.cacheKey] }
-                .map { section -> section.withPosterOverlay().withReleaseFilter() }
-                .flatMap { section -> section.items }
+            // Hero order (basant, 29 Dec 2026): continue watching first,
+            // then the selected catalogs in their chosen order (round-robin
+            // so each list gets a turn), watched titles excluded.
+            WatchedRepository.ensureLoaded()
+            WatchProgressRepository.ensureLoaded()
+            val watchedKeys = WatchedRepository.uiState.value.watchedKeys
+            val fullyWatchedKeys = WatchedRepository.fullyWatchedSeriesKeys.value
+            fun MetaPreview.isWatchedForHero(): Boolean =
+                WatchingState.isPosterWatched(watchedKeys, this, fullyWatchedKeys)
+
+            val continueWatchingHero = WatchProgressRepository.uiState.value.entries
+                .continueWatchingEntries(limit = 3)
+                .filter { entry -> !entry.isEffectivelyCompleted }
+                .map { entry ->
+                    MetaPreview(
+                        id = entry.parentMetaId,
+                        type = entry.parentMetaType,
+                        name = entry.title,
+                        poster = entry.poster,
+                        banner = entry.background,
+                        logo = entry.logo,
+                        description = entry.pauseDescription,
+                    )
+                }
                 .distinctBy { item -> "${item.type}:${item.id}" }
-                .shuffled(heroRandom)
+
+            val orderedSections = currentDefinitions
+                .filter { definition -> preferences[definition.key]?.heroSourceEnabled != false }
+                .sortedBy { definition -> preferences[definition.key]?.order ?: Int.MAX_VALUE }
+                .mapNotNull { definition -> cachedSections[definition.cacheKey] }
+                .map { section ->
+                    section.withPosterOverlay().withReleaseFilter().items
+                        .filterNot { item -> item.isWatchedForHero() }
+                }
+            val roundRobin = buildList {
+                var index = 0
+                while (orderedSections.any { it.size > index }) {
+                    orderedSections.forEach { items ->
+                        items.getOrNull(index)?.let { add(it) }
+                    }
+                    index++
+                }
+            }
+            (continueWatchingHero + roundRobin)
+                .distinctBy { item -> "${item.type}:${item.id}" }
                 .take(HOME_HERO_ITEM_LIMIT)
         } else {
             emptyList()
