@@ -465,6 +465,8 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
     BindPlayerUiVisibilityEffects()
     BindSlowSourceAutoSwitchEffect()
     BindDeadSourceSkipEffect()
+    BindStartupStallRescueEffect()
+    BindActualVideoLogEffect()
     BindPlayerMetadataAndSkipEffects()
     BindPartyEffects()
 
@@ -605,6 +607,88 @@ private fun PlayerScreenRuntime.BindDeadSourceSkipEffect() {
             switchToSource(next)
             return@LaunchedEffect
         }
+    }
+}
+
+/**
+ * Desktop: a source that never starts must not leave the user staring at a
+ * spinner. The built-in startup fallback only covers auto-picked sources,
+ * so a hand-picked torrent with no peers used to stall forever. After the
+ * user-set startup timeout (Settings > Playback, default 45s) plus a short
+ * grace for that built-in fallback, switch to a direct 1080p source: the
+ * fastest one the speed test measured, else the smallest small file.
+ * Gated by the same "fallback to next source" setting, max 3 per title,
+ * never below 1080p.
+ */
+@Composable
+private fun PlayerScreenRuntime.BindStartupStallRescueEffect() {
+    var rescueAttempts by remember(title) { mutableStateOf(0) }
+    var triedSourceKeys by remember(title) { mutableStateOf<Set<String>>(emptySet()) }
+    val currentSourceKey = activeStream?.sourceKey
+    LaunchedEffect(title, currentSourceKey, activeTorrentInfoHash) {
+        if (!isDesktop) return@LaunchedEffect
+        if (!playerSettingsUiState.streamAutoPlayFallbackOnFailure) return@LaunchedEffect
+        if (rescueAttempts >= 3) return@LaunchedEffect
+        val startedKey = currentSourceKey
+        val startedHash = activeTorrentInfoHash
+        val startedLabel = activeStreamTitle
+        val wasTorrent = startedHash != null || activeStream?.isTorrentStream == true
+        val timeoutSeconds = playerSettingsUiState.streamAutoPlayFallbackStartupTimeoutSeconds
+        // Grace on top of the timeout lets the built-in auto-pick fallback
+        // go first; this rescue only fires if playback still has not started.
+        delay(timeoutSeconds * 1_000L + 3_000L)
+        if (initialLoadCompleted || playbackSnapshot.isPlaying) return@LaunchedEffect
+        if (activeStream?.sourceKey != startedKey || activeTorrentInfoHash != startedHash) {
+            return@LaunchedEffect
+        }
+        val next = startupRescueCandidate(
+            streams = PlayerStreamsRepository.sourceState.value.allStreams,
+            currentSourceKey = startedKey,
+            triedSourceKeys = triedSourceKeys,
+            speedBySourceKey = SourceSpeedTest.speedBySourceKey,
+            deadSourceKeys = SourceSpeedTest.deadSourceKeys,
+        )
+        if (next == null) {
+            ActivityLog.log(
+                "Player",
+                "Source '$startedLabel' did not start within ${timeoutSeconds}s " +
+                    "and no other direct 1080p source is available to switch to",
+            )
+            return@LaunchedEffect
+        }
+        rescueAttempts++
+        triedSourceKeys = triedSourceKeys + next.sourceKey +
+            listOfNotNull(startedKey)
+        ActivityLog.log(
+            "Player",
+            (if (wasTorrent) "Torrent source" else "Source") +
+                " '$startedLabel' did not start within ${timeoutSeconds}s, " +
+                "auto-switching to direct 1080p source '${next.streamLabel}'" +
+                (next.streamSubtitle?.takeIf { it.isNotBlank() }?.let { " | $it" } ?: "") +
+                " from ${next.addonName} (attempt $rescueAttempts of 3)",
+        )
+        switchToSource(next)
+    }
+}
+
+/**
+ * Logs the real video size the player reports (mpv video-out-params via
+ * the playback snapshot), once per source and again if it changes, so a
+ * source labelled 1080p that really plays 720p is visible in the log.
+ */
+@Composable
+private fun PlayerScreenRuntime.BindActualVideoLogEffect() {
+    var lastLogged by remember(title) { mutableStateOf<String?>(null) }
+    val width = playbackSnapshot.videoWidth
+    val height = playbackSnapshot.videoHeight
+    val sourceKey = activeStream?.sourceKey
+    LaunchedEffect(width, height, sourceKey) {
+        if (!isDesktop) return@LaunchedEffect
+        val label = actualVideoLabel(width, height) ?: return@LaunchedEffect
+        val entry = "$sourceKey|$label"
+        if (entry == lastLogged) return@LaunchedEffect
+        lastLogged = entry
+        ActivityLog.log("Player", "Actual video: $label")
     }
 }
 

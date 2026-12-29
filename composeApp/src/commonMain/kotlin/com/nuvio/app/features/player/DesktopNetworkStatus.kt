@@ -71,6 +71,8 @@ data class DesktopNetworkStatus(
     val downloadBytesPerSec: Long = 0L,
     /** Total bytes fetched through the parallel proxy for this stream. */
     val downloadedBytes: Long = 0L,
+    /** Host the stream comes from; used to log the Parallel check once per source. */
+    val sourceTag: String? = null,
 )
 
 /**
@@ -79,6 +81,7 @@ data class DesktopNetworkStatus(
  */
 object DesktopNetworkStatusRepository {
     private var stateSinceMs: Long? = null
+    private val checkedSourceTags = mutableSetOf<String>()
     private var activeSinceMs: Long? = null
     private var activeStartBytes: Long = 0L
     private val _status = MutableStateFlow<DesktopNetworkStatus?>(null)
@@ -96,7 +99,15 @@ object DesktopNetworkStatusRepository {
                 5_000L,
             )
         }
-        if (status != null && status.parallelState != previous?.parallelState) {
+        val repeatCheck = status != null &&
+            status.parallelState == ParallelPlaybackState.Checking &&
+            status.sourceTag != null && status.sourceTag in checkedSourceTags
+        if (status != null && status.parallelState == ParallelPlaybackState.Checking &&
+            status.sourceTag != null
+        ) {
+            checkedSourceTags += status.sourceTag
+        }
+        if (status != null && status.parallelState != previous?.parallelState && !repeatCheck) {
             val nowMs = ActivityLog.nowMs()
             val previousSince = stateSinceMs
             if (previous != null && previousSince != null) {

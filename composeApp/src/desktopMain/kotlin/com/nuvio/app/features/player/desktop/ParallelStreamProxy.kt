@@ -14,7 +14,9 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.URI
+import java.security.MessageDigest
 import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Callable
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
@@ -287,6 +289,33 @@ internal class ParallelStreamProxy private constructor(
     }
 
     companion object {
+        /**
+         * Session cache of the range probe, keyed by a hash of the source
+         * URL and headers (the URL itself is never stored or logged). The
+         * player reopens the same stream several times before playback
+         * settles; without this each reopen re-probed the server and
+         * re-logged the Parallel check. A good probe is reused for
+         * 30 minutes (signed URLs expire), a refused one for 10.
+         */
+        private data class ProbeCacheEntry(
+            val probe: Triple<String, Long, String?>?,
+            val expiresAtMs: Long,
+        )
+
+        private val probeCache = ConcurrentHashMap<String, ProbeCacheEntry>()
+        private const val PROBE_CACHE_MAX_ENTRIES = 32
+        private const val PROBE_OK_TTL_MS = 30L * 60L * 1000L
+        private const val PROBE_REFUSED_TTL_MS = 10L * 60L * 1000L
+
+        private fun probeCacheKey(sourceUrl: String, headers: Map<String, String>): String {
+            val material = sourceUrl + "\n" + headers.entries
+                .sortedBy { it.key.lowercase() }
+                .joinToString("\n") { "${it.key.lowercase()}:${it.value}" }
+            return MessageDigest.getInstance("SHA-256")
+                .digest(material.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
+        }
+
         private const val MAX_WINDOW_BYTES = 64L * 1024 * 1024
         private const val SLOW_CHUNK_TIMEOUT_MS = 6_000L
         private val SKIPPED_HEADERS = setOf("host", "range", "connection", "accept-encoding", "content-length")
@@ -352,6 +381,21 @@ internal class ParallelStreamProxy private constructor(
             chunkSizeMb: Int,
         ): ParallelStreamProxy? {
             val log = Logger.withTag("ParallelStreamProxy")
+            val cacheKey = probeCacheKey(sourceUrl, headers)
+            val cached = probeCache[cacheKey]
+                ?.takeIf { it.expiresAtMs > System.currentTimeMillis() }
+            if (cached != null) {
+                val probe = cached.probe ?: return null
+                val (resolvedUrl, totalBytes, contentType) = probe
+                return ParallelStreamProxy(
+                    upstreamUrl = resolvedUrl,
+                    upstreamHeaders = headers,
+                    totalBytes = totalBytes,
+                    contentType = contentType,
+                    connectionCount = connectionCount.coerceIn(1, 16),
+                    chunkBytes = chunkSizeMb.coerceIn(1, 64) * 1024L * 1024L,
+                )
+            }
             val probeClient = OkHttpClient.Builder()
                 .connectTimeout(8, TimeUnit.SECONDS)
                 .readTimeout(8, TimeUnit.SECONDS)
@@ -372,6 +416,12 @@ internal class ParallelStreamProxy private constructor(
                     Triple(response.request.url.toString(), total, response.header("Content-Type"))
                 }
             }.getOrNull()
+            if (probeCache.size >= PROBE_CACHE_MAX_ENTRIES) probeCache.clear()
+            probeCache[cacheKey] = ProbeCacheEntry(
+                probe = probe,
+                expiresAtMs = System.currentTimeMillis() +
+                    if (probe == null) PROBE_REFUSED_TTL_MS else PROBE_OK_TTL_MS,
+            )
             if (probe == null) {
                 log.d { "parallel proxy not used: stream does not support range requests" }
                 return null

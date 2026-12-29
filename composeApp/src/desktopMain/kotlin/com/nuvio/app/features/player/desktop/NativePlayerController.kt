@@ -1071,6 +1071,11 @@ internal class NativePlayerController(
         resolvedSource: String,
     ): Pair<String, List<String>> {
         closeParallelProxy()
+        // Host only: lets the log say the Parallel check once per source
+        // even when the player reopens the same stream. Never logged itself.
+        val sourceTag = runCatching {
+            java.net.URI(pending.sourceUrl).host?.lowercase()
+        }.getOrNull()
         // Say what Parallel is really doing for this stream. Torrent and
         // HLS/DASH can never use it, so that reason wins even when the
         // setting is off: it tells the user the buffer is what helps there.
@@ -1081,14 +1086,14 @@ internal class NativePlayerController(
             streamType = pending.streamType,
         )
         if (ineligibleReason != null) {
-            publishNetworkStatus(DesktopNetworkStatus(parallelState = ineligibleReason))
+            publishNetworkStatus(DesktopNetworkStatus(parallelState = ineligibleReason, sourceTag = sourceTag))
             return resolvedSource to pending.headerLines
         }
         if (!pending.parallelConnectionsEnabled) {
-            publishNetworkStatus(DesktopNetworkStatus(parallelState = ParallelPlaybackState.Off))
+            publishNetworkStatus(DesktopNetworkStatus(parallelState = ParallelPlaybackState.Off, sourceTag = sourceTag))
             return resolvedSource to pending.headerLines
         }
-        publishNetworkStatus(DesktopNetworkStatus(parallelState = ParallelPlaybackState.Checking))
+        publishNetworkStatus(DesktopNetworkStatus(parallelState = ParallelPlaybackState.Checking, sourceTag = sourceTag))
         val proxy = ParallelStreamProxy.start(
             sourceUrl = pending.sourceUrl,
             headers = pending.headerLines.toHeaderMap(),
@@ -1097,7 +1102,7 @@ internal class NativePlayerController(
         )
         if (proxy == null) {
             publishNetworkStatus(
-                DesktopNetworkStatus(parallelState = ParallelPlaybackState.ServerNoRange),
+                DesktopNetworkStatus(parallelState = ParallelPlaybackState.ServerNoRange, sourceTag = sourceTag),
             )
             return resolvedSource to pending.headerLines
         }
@@ -1108,6 +1113,7 @@ internal class NativePlayerController(
             DesktopNetworkStatus(
                 parallelState = ParallelPlaybackState.Active,
                 connectionCount = pending.parallelConnectionCount,
+                sourceTag = sourceTag,
             ),
         )
         log.d {
