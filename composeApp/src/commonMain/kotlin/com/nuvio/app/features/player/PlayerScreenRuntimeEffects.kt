@@ -464,6 +464,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
 
     BindPlayerUiVisibilityEffects()
     BindSlowSourceAutoSwitchEffect()
+    BindDeadSourceSkipEffect()
     BindPlayerMetadataAndSkipEffects()
     BindPartyEffects()
 
@@ -560,6 +561,50 @@ private fun PlayerScreenRuntime.BindSlowSourceAutoSwitchEffect() {
                 " from ${next.addonName} (attempt $autoSwitchAttempts of 3)",
         )
         switchToSource(next)
+    }
+}
+
+/**
+ * Desktop: if the speed test found the playing source does not answer at
+ * all while another 1080p source is fast, switch to the fastest small
+ * 1080p source instead of waiting for the startup timeout. Gated by the
+ * existing "fallback to next source" setting, which defaults on here.
+ */
+@Composable
+private fun PlayerScreenRuntime.BindDeadSourceSkipEffect() {
+    var skippedForTitle by remember(title) { mutableStateOf(false) }
+    LaunchedEffect(playbackSnapshot.isLoading, title) {
+        if (!isDesktop || skippedForTitle) return@LaunchedEffect
+        if (!playerSettingsUiState.streamAutoPlayFallbackOnFailure) return@LaunchedEffect
+        repeat(10) {
+            delay(2_000L)
+            if (initialLoadCompleted || !playbackSnapshot.isLoading) return@LaunchedEffect
+            val currentKey = activeStream?.sourceKey ?: return@repeat
+            if (currentKey !in SourceSpeedTest.deadSourceKeys) return@repeat
+            val candidates = PlayerStreamsRepository.sourceState.value.allStreams
+                .filter { stream ->
+                    val text = (stream.streamLabel + " " + (stream.streamSubtitle ?: "")).lowercase()
+                    "1080" in text && stream.sourceKey != currentKey &&
+                        stream.playableDirectUrl != null &&
+                        (SourceSpeedTest.speedBySourceKey[stream.sourceKey] ?: 0L) > 200_000L
+                }
+                .sortedWith(
+                    compareByDescending<StreamItem> {
+                        SourceSpeedTest.speedBySourceKey[it.sourceKey] ?: 0L
+                    }.thenBy { it.sizeBytes ?: Long.MAX_VALUE },
+                )
+            val next = candidates.firstOrNull() ?: return@repeat
+            skippedForTitle = true
+            ActivityLog.log(
+                "Player",
+                "Playing source did not answer speed test, switching to faster 1080p source " +
+                    "'${next.streamLabel}'" +
+                    (next.streamSubtitle?.takeIf { it.isNotBlank() }?.let { " | $it" } ?: "") +
+                    " from ${next.addonName}",
+            )
+            switchToSource(next)
+            return@LaunchedEffect
+        }
     }
 }
 

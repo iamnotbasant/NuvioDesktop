@@ -26,6 +26,11 @@ object SourceSpeedTest {
     var speedBySourceKey: Map<String, Long> = emptyMap()
         private set
 
+    /** Sources that did not answer the probe at all. */
+    @Volatile
+    var deadSourceKeys: Set<String> = emptySet()
+        private set
+
     suspend fun probeTop1080Sources(streams: List<StreamItem>) {
         val candidates = streams
             .filter { stream ->
@@ -43,6 +48,10 @@ object SourceSpeedTest {
                     async { stream to probeOne(client, stream) }
                 }.awaitAll()
             }
+            deadSourceKeys = results
+                .filter { it.second == null }
+                .map { it.first.sourceKey }
+                .toSet()
             speedBySourceKey = results
                 .mapNotNull { (stream, speed) -> speed?.let { stream.sourceKey to it } }
                 .toMap()
