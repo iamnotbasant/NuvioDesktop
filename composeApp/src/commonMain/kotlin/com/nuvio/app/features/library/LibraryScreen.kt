@@ -87,6 +87,12 @@ import com.nuvio.app.features.cloud.CloudLibraryItemType
 import com.nuvio.app.features.cloud.CloudLibraryRepository
 import com.nuvio.app.features.cloud.CloudLibraryUiState
 import com.nuvio.app.features.debrid.DebridSettingsRepository
+import com.nuvio.app.features.downloads.DownloadItem
+import com.nuvio.app.features.downloads.DownloadsEmbeddedDialogs
+import com.nuvio.app.features.downloads.downloadsEmbeddedContent
+import com.nuvio.app.features.downloads.rememberDownloadsEmbeddedState
+import com.nuvio.app.features.calendar.CalendarEntry
+import com.nuvio.app.features.calendar.CalendarScreen
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
@@ -120,6 +126,9 @@ fun LibraryScreen(
     onPreviewClick: ((MetaPreview) -> Unit)? = null,
     onPreviewLongClick: ((MetaPreview) -> Unit)? = null,
     onDownloadsClick: (() -> Unit)? = null,
+    onOpenDownload: ((DownloadItem) -> Unit)? = null,
+    onOpenDownloadDetails: ((DownloadItem) -> Unit)? = null,
+    onOpenCalendarEntry: ((CalendarEntry) -> Unit)? = null,
     onCalendarClick: (() -> Unit)? = null,
     disintegrationRequest: DisintegrationRequest<String>? = null,
 ) {
@@ -162,6 +171,7 @@ fun LibraryScreen(
             .takeUnless { it == LibraryViewMode.Servers && !hasServers }
             ?: LibraryViewMode.Saved
     }
+    val downloadsEmbeddedState = rememberDownloadsEmbeddedState()
     var serverShelves by remember { mutableStateOf<List<LibraryServerShelf>?>(null) }
     var serverShelvesRequest by remember { mutableStateOf(0) }
     var selectedProviderId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -400,7 +410,7 @@ fun LibraryScreen(
                                     }
                                 }
                                 if (onCalendarClick != null) {
-                                    IconButton(onClick = onCalendarClick) {
+                                    IconButton(onClick = { sourceModeName = LibraryViewMode.Calendar.name }) {
                                         Icon(
                                             imageVector = Icons.Rounded.CalendarMonth,
                                             contentDescription = stringResource(Res.string.calendar_title),
@@ -409,7 +419,7 @@ fun LibraryScreen(
                                     }
                                 }
                                 if (onDownloadsClick != null) {
-                                    LibraryDownloadsButton(onClick = onDownloadsClick)
+                                    LibraryDownloadsButton(onClick = { sourceModeName = LibraryViewMode.Downloads.name })
                                 }
                             },
                         )
@@ -427,7 +437,26 @@ fun LibraryScreen(
                 }
             }
 
-            if (sourceMode == LibraryViewMode.Cloud) {
+            if (sourceMode == LibraryViewMode.Calendar) {
+                item(key = "library_calendar") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(680.dp),
+                    ) {
+                        CalendarScreen(
+                            onBack = { sourceModeName = LibraryViewMode.Saved.name },
+                            onOpenSeries = { entry -> onOpenCalendarEntry?.invoke(entry) },
+                            embedded = true,
+                        )
+                    }
+                }
+            } else if (sourceMode == LibraryViewMode.Downloads) {
+                downloadsEmbeddedContent(
+                    state = downloadsEmbeddedState,
+                    onOpenDownload = { item -> onOpenDownload?.invoke(item) },
+                )
+            } else if (sourceMode == LibraryViewMode.Cloud) {
                 cloudLibraryContent(
                     uiState = cloudUiState,
                     selectedProviderId = selectedProviderId,
@@ -575,6 +604,13 @@ fun LibraryScreen(
                 }
             }
         }
+    }
+    if (sourceMode == LibraryViewMode.Downloads) {
+        DownloadsEmbeddedDialogs(
+            state = downloadsEmbeddedState,
+            onOpenDownload = { item -> onOpenDownload?.invoke(item) },
+            onOpenDetails = { item -> onOpenDownloadDetails?.invoke(item) },
+        )
     }
 }
 
@@ -802,8 +838,8 @@ private fun LibrarySourceSwitch(
         if (onDownloadsClick != null) {
             LibraryChip(
                 label = stringResource(Res.string.compose_settings_root_downloads_title),
-                selected = false,
-                onClick = onDownloadsClick,
+                selected = selectedMode == LibraryViewMode.Downloads,
+                onClick = { onModeSelected(LibraryViewMode.Downloads) },
             )
         }
         if (showServers) {
@@ -1278,6 +1314,8 @@ private fun CloudLibrarySkeletonRow(
 private enum class LibraryViewMode {
     Saved,
     Cloud,
+    Downloads,
+    Calendar,
     Servers,
 }
 

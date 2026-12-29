@@ -263,7 +263,7 @@ private fun MonthGrid(
 private fun MonthCell(cell: CalendarMonthCell, selected: Boolean, wideArtwork: Boolean, onClick: () -> Unit) {
     val colors = MaterialTheme.nuvio.colors
     val shape = RoundedCornerShape(10.dp)
-    val artwork = if (wideArtwork) cell.background ?: cell.poster else cell.poster ?: cell.background
+    val artwork = cell.thumbnail ?: if (wideArtwork) cell.background ?: cell.poster else cell.poster ?: cell.background
     Box(
         modifier = Modifier
             .clip(shape)

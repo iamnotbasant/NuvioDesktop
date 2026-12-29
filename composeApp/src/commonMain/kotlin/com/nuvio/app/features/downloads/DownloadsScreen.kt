@@ -191,6 +191,121 @@ fun DownloadsScreen(
     }
 }
 
+
+/**
+ * Downloads embedded inside Library (basant, 29 Dec 2026): the same list,
+ * rows, play/delete/progress and auto-delete labels as the full screen,
+ * but rendered in Library's own list under the Saved/Cloud/Downloads
+ * chips — no separate page, no back arrow.
+ */
+class DownloadsEmbeddedState internal constructor() {
+    var items: List<DownloadItem> by mutableStateOf(emptyList())
+        internal set
+    var speeds: Map<String, Long> by mutableStateOf(emptyMap())
+        internal set
+    var watchStatusOf: (DownloadItem) -> DownloadWatchStatus by mutableStateOf({ DownloadWatchStatus() })
+        internal set
+    var selectedShowId: String? by mutableStateOf(null)
+    var actionsItemId: String? by mutableStateOf(null)
+    var deleteItemId: String? by mutableStateOf(null)
+}
+
+@Composable
+fun rememberDownloadsEmbeddedState(): DownloadsEmbeddedState {
+    val state = remember { DownloadsEmbeddedState() }
+    val uiState by remember {
+        DownloadsRepository.ensureLoaded()
+        DownloadsRepository.cleanupExpiredDownloads()
+        DownloadsRepository.uiState
+    }.collectAsStateWithLifecycle()
+    val watchProgressState by remember {
+        WatchProgressRepository.ensureLoaded()
+        WatchProgressRepository.uiState
+    }.collectAsStateWithLifecycle()
+    val watchedState by remember {
+        WatchedRepository.ensureLoaded()
+        WatchedRepository.uiState
+    }.collectAsStateWithLifecycle()
+    LaunchedEffect(uiState.completedItems.size) {
+        DownloadsRepository.markCompletedSeen()
+    }
+    state.items = uiState.items
+    state.speeds = rememberDownloadSpeeds(uiState.items)
+    state.watchStatusOf = remember(watchProgressState, watchedState) {
+        { item: DownloadItem -> item.watchStatus(watchProgressState) }
+    }
+    PlatformBackHandler(enabled = state.selectedShowId != null) {
+        state.selectedShowId = null
+    }
+    return state
+}
+
+fun LazyListScope.downloadsEmbeddedContent(
+    state: DownloadsEmbeddedState,
+    onOpenDownload: (DownloadItem) -> Unit,
+) {
+    val showId = state.selectedShowId
+    if (showId == null) {
+        downloadsRootContent(
+            items = state.items,
+            speeds = state.speeds,
+            watchStatusOf = state.watchStatusOf,
+            onPlay = onOpenDownload,
+            onOpenShow = { item -> state.selectedShowId = item.parentMetaId },
+            onOpenActions = { item -> state.actionsItemId = item.id },
+        )
+    } else {
+        item(key = "downloads_show_back") {
+            Text(
+                text = "← " + stringResource(Res.string.compose_settings_root_downloads_title),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        downloadsShowContent(
+            episodes = state.items
+                .filter { it.isEpisode && it.parentMetaId == showId }
+                .sortedForSeriesDownloads(),
+            speeds = state.speeds,
+            watchStatusOf = state.watchStatusOf,
+            onPlay = onOpenDownload,
+            onOpenActions = { item -> state.actionsItemId = item.id },
+        )
+    }
+}
+
+@Composable
+fun DownloadsEmbeddedDialogs(
+    state: DownloadsEmbeddedState,
+    onOpenDownload: (DownloadItem) -> Unit,
+    onOpenDetails: (DownloadItem) -> Unit,
+) {
+    val actionsItem = state.actionsItemId?.let { id -> state.items.firstOrNull { it.id == id } }
+    DownloadActionSheet(
+        item = actionsItem,
+        watchStatus = actionsItem?.let(state.watchStatusOf) ?: DownloadWatchStatus(),
+        onDismiss = { state.actionsItemId = null },
+        onPlay = { actionsItem?.let(onOpenDownload) },
+        onToggleTransfer = { actionsItem?.toggleTransfer() },
+        onOpenDetails = { actionsItem?.let(onOpenDetails) },
+        onDelete = { state.deleteItemId = actionsItem?.id },
+    )
+    val deleteItem = state.deleteItemId?.let { id -> state.items.firstOrNull { it.id == id } }
+    if (deleteItem != null) {
+        DeleteDownloadDialog(
+            item = deleteItem,
+            onConfirm = {
+                DownloadsRepository.cancelDownload(deleteItem.id)
+                state.deleteItemId = null
+            },
+            onDismiss = { state.deleteItemId = null },
+        )
+    }
+}
+
 private fun LazyListScope.downloadsRootContent(
     items: List<DownloadItem>,
     speeds: Map<String, Long>,

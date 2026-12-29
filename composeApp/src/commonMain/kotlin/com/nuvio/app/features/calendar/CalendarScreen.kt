@@ -19,6 +19,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -49,10 +51,14 @@ import org.jetbrains.compose.resources.stringResource
 
 internal const val CALENDAR_HEADER_KEY = "calendar_header"
 
+/** True when the calendar is embedded inside Library (no own header/back). */
+internal val LocalCalendarEmbedded = compositionLocalOf { false }
+
 @Composable
 fun CalendarScreen(
     onBack: () -> Unit,
     onOpenSeries: (CalendarEntry) -> Unit,
+    embedded: Boolean = false,
 ) {
     val state by remember {
         CalendarRepository.ensureSourcesLoaded()
@@ -85,6 +91,7 @@ fun CalendarScreen(
         monthIndex = CalendarMonth.of(day).index
     }
 
+    CompositionLocalProvider(LocalCalendarEmbedded provides embedded) {
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val landscape = maxWidth > maxHeight
         val largeScreen = minOf(maxWidth, maxHeight) >= 600.dp
@@ -127,6 +134,7 @@ fun CalendarScreen(
             )
         }
     }
+    }
 }
 
 @Composable
@@ -138,7 +146,10 @@ internal fun CalendarPage(
     val tokens = MaterialTheme.nuvio
     val horizontal = tokens.spacing.screenHorizontal
     val statusBarTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
-    val top = if (nativeNavigationBarVisible()) {
+    val embedded = LocalCalendarEmbedded.current
+    val top = if (embedded) {
+        0.dp
+    } else if (nativeNavigationBarVisible()) {
         statusBarTop
     } else {
         tokens.spacing.screenTop + statusBarTop + nuvioPlatformExtraTopPadding
@@ -174,6 +185,13 @@ internal fun CalendarHeader(
     modifier: Modifier = Modifier,
 ) {
     if (nativeNavigationBarVisible()) return
+    if (LocalCalendarEmbedded.current) {
+        androidx.compose.foundation.layout.Row(
+            modifier = modifier.fillMaxWidth(),
+            horizontalArrangement = androidx.compose.foundation.layout.Arrangement.End,
+        ) { ViewModeButton(viewMode, onViewModeChange) }
+        return
+    }
     NuvioScreenHeader(
         title = stringResource(Res.string.calendar_title),
         modifier = modifier,

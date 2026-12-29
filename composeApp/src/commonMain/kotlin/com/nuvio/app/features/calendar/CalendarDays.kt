@@ -62,6 +62,7 @@ data class CalendarMonthCell(
     val isToday: Boolean,
     val poster: String?,
     val background: String?,
+    val thumbnail: String? = null,
     val overflow: Int,
 )
 
@@ -181,6 +182,9 @@ internal fun buildMonthGrid(
             isToday = epochDay == today,
             poster = lead?.poster,
             background = lead?.background,
+            // Episode still first: a show airing daily otherwise repeats
+            // the same poster in every cell.
+            thumbnail = lead?.episode?.thumbnail,
             overflow = (shows.size - 1).coerceAtLeast(0),
         )
     }
