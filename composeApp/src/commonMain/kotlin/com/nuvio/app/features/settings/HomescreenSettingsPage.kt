@@ -69,6 +69,7 @@ import nuvio.composeapp.generated.resources.settings_homescreen_section_collecti
 import nuvio.composeapp.generated.resources.settings_homescreen_section_hero
 import nuvio.composeapp.generated.resources.settings_homescreen_section_hero_sources
 import nuvio.composeapp.generated.resources.settings_homescreen_selected_count
+import nuvio.composeapp.generated.resources.settings_homescreen_continue_watching_days
 import nuvio.composeapp.generated.resources.settings_homescreen_hero_continue_watching_hours
 import nuvio.composeapp.generated.resources.settings_homescreen_show_hero
 import nuvio.composeapp.generated.resources.settings_homescreen_show_hero_description
@@ -111,6 +112,16 @@ internal fun LazyListScope.homescreenSettingsContent(
                         onValueChange = HomeCatalogSettingsRepository::setHeroContinueWatchingMaxAgeHours,
                     )
                 }
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSliderRow(
+                    title = stringResource(Res.string.settings_homescreen_continue_watching_days),
+                    value = HomeCatalogSettingsRepository.uiState.value.continueWatchingMaxAgeDays,
+                    valueText = { if (it == 0) "No limit" else "$it days" },
+                    valueRange = 0..HomeCatalogSettingsRepository.MAX_CONTINUE_WATCHING_MAX_AGE_DAYS,
+                    step = 1,
+                    isTablet = isTablet,
+                    onValueChange = HomeCatalogSettingsRepository::setContinueWatchingMaxAgeDays,
+                )
                 if (isDesktop && heroEnabled) {
                     SettingsGroupDivider(isTablet = isTablet)
                     BackgroundModeRow(

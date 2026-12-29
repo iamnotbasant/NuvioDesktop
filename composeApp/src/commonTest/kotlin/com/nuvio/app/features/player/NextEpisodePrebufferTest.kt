@@ -63,5 +63,8 @@ class NextEpisodePrebufferTest {
         assertTrue(isWithinHeroContinueWatchingAge(now - 48 * hour, now, 72))
         assertTrue(isWithinHeroContinueWatchingAge(now - 48 * hour, now, 0))
         assertTrue(isWithinHeroContinueWatchingAge(0L, now, 24))
+        // Continue Watching row: 15-day display expiry.
+        assertTrue(isWithinHeroContinueWatchingAge(now - 14 * 24 * hour, now, 15 * 24))
+        assertFalse(isWithinHeroContinueWatchingAge(now - 16 * 24 * hour, now, 15 * 24))
     }
 }

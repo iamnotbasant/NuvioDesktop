@@ -354,8 +354,25 @@ fun HomeScreen(
         }.toMap()
     }
 
-    val visibleContinueWatchingEntries = remember(effectiveWatchProgressEntries) {
-        effectiveWatchProgressEntries.continueWatchingEntries(limit = HomeContinueWatchingMaxRecentProgressItems)
+    // Display expiry only (basant, 29 Dec 2026): entries last watched more
+    // than the limit ago (default 15 days) leave the row, but their watch
+    // progress is NOT deleted — reopening the title still resumes.
+    val continueWatchingMaxAgeDays =
+        homeSettingsUiState.continueWatchingMaxAgeDays
+    val visibleContinueWatchingEntries = remember(
+        effectiveWatchProgressEntries,
+        continueWatchingMaxAgeDays,
+    ) {
+        val nowMs = com.nuvio.app.core.time.EpisodeReleaseDatePlatform.nowEpochMs()
+        effectiveWatchProgressEntries
+            .continueWatchingEntries(limit = HomeContinueWatchingMaxRecentProgressItems)
+            .filter { entry ->
+                isWithinHeroContinueWatchingAge(
+                    lastUpdatedEpochMs = entry.lastUpdatedEpochMs,
+                    nowEpochMs = nowMs,
+                    maxAgeHours = continueWatchingMaxAgeDays * 24,
+                )
+            }
     }
 
     val watchProgressSeedKey = remember(watchProgressUiState.entries) {
