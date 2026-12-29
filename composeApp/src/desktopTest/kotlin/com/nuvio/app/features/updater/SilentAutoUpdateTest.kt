@@ -9,9 +9,10 @@ import kotlin.test.assertTrue
 class SilentAutoUpdateTest {
     @Test
     fun `windows installer command is silent`() {
-        val command = windowsInstallerCommand(File("NuvioEnhanced-Windows-x64-0.0.9.msi"))
+        val file = File("NuvioEnhanced-Windows-x64-0.0.9.msi")
+        val command = windowsInstallerCommand(file)
         assertEquals(
-            listOf("msiexec", "/i", "NuvioEnhanced-Windows-x64-0.0.9.msi", "/quiet", "/norestart"),
+            listOf("msiexec", "/i", file.absolutePath, "/quiet", "/norestart"),
             command,
         )
     }
