@@ -19,7 +19,9 @@ import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.about_licenses_attributions_subtitle
 import nuvio.composeapp.generated.resources.about_supporters_contributors_subtitle
 import nuvio.composeapp.generated.resources.compose_about_based_on_version_format
-import nuvio.composeapp.generated.resources.compose_about_made_with
+import nuvio.composeapp.generated.resources.compose_about_app_name
+import nuvio.composeapp.generated.resources.compose_about_made_for_basant
+import nuvio.composeapp.generated.resources.compose_about_upstream_credit
 import nuvio.composeapp.generated.resources.compose_about_version_format
 import nuvio.composeapp.generated.resources.compose_settings_page_licenses_attributions
 import nuvio.composeapp.generated.resources.compose_settings_page_privacy_policy
@@ -117,10 +119,17 @@ internal fun LazyListScope.settingsFooterContent(isTablet: Boolean) {
                 modifier = Modifier.height(if (isTablet) 10.dp else 8.dp),
             )
             Text(
-                text = stringResource(Res.string.compose_about_made_with),
+                text = stringResource(Res.string.compose_about_app_name),
                 modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                text = stringResource(Res.string.compose_about_made_for_basant),
+            modifier = Modifier.fillMaxWidth(),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
             Text(
@@ -146,6 +155,13 @@ internal fun LazyListScope.settingsFooterContent(isTablet: Boolean) {
                     textAlign = TextAlign.Center,
                 )
             }
+            Text(
+                text = stringResource(Res.string.compose_about_upstream_credit),
+                modifier = Modifier.fillMaxWidth(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
         }
     }
 }

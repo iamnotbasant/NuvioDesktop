@@ -15,7 +15,9 @@ import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.build.AppVersionPolicy
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_about_based_on_version_format
-import nuvio.composeapp.generated.resources.compose_about_made_with
+import nuvio.composeapp.generated.resources.compose_about_app_name
+import nuvio.composeapp.generated.resources.compose_about_made_for_basant
+import nuvio.composeapp.generated.resources.compose_about_upstream_credit
 import nuvio.composeapp.generated.resources.compose_about_version_format
 import org.jetbrains.compose.resources.stringResource
 
@@ -38,12 +40,19 @@ internal fun SettingsAttribution(
         )
 
         Text(
-            text = stringResource(Res.string.compose_about_made_with),
+            text = stringResource(Res.string.compose_about_app_name),
             modifier = Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
+    Text(
+        text = stringResource(Res.string.compose_about_made_for_basant),
+        modifier = Modifier.fillMaxWidth(),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+    )
         Text(
             text = stringResource(
                 Res.string.compose_about_version_format,
@@ -67,5 +76,12 @@ internal fun SettingsAttribution(
                 textAlign = TextAlign.Center,
             )
         }
+        Text(
+            text = stringResource(Res.string.compose_about_upstream_credit),
+            modifier = Modifier.fillMaxWidth(),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
     }
 }

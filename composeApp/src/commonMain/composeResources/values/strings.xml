@@ -341,6 +341,9 @@
     <string name="collections_your_collections">Your Collections</string>
     <string name="compose_about_based_on_version_format">Based on Nuvio %1$s</string>
     <string name="compose_about_made_with">Made with ❤️ by Tapframe and friends</string>
+    <string name="compose_about_app_name">Nuvio Enhanced</string>
+    <string name="compose_about_made_for_basant">Made for Basant ❤️</string>
+    <string name="compose_about_upstream_credit">Original Nuvio by Tapframe and friends</string>
     <string name="compose_about_version_format">Version %1$s (%2$s)</string>
     <string name="compose_action_off">Off</string>
     <string name="compose_action_on">On</string>
