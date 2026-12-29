@@ -28,6 +28,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.core.ui.NuvioActionLabel
 import com.nuvio.app.core.ui.NuvioScreen
@@ -198,7 +199,7 @@ fun DownloadsScreen(
  * but rendered in Library's own list under the Saved/Cloud/Downloads
  * chips — no separate page, no back arrow.
  */
-class DownloadsEmbeddedState internal constructor() {
+internal class DownloadsEmbeddedState internal constructor() {
     var items: List<DownloadItem> by mutableStateOf(emptyList())
         internal set
     var speeds: Map<String, Long> by mutableStateOf(emptyMap())
@@ -211,7 +212,7 @@ class DownloadsEmbeddedState internal constructor() {
 }
 
 @Composable
-fun rememberDownloadsEmbeddedState(): DownloadsEmbeddedState {
+internal fun rememberDownloadsEmbeddedState(): DownloadsEmbeddedState {
     val state = remember { DownloadsEmbeddedState() }
     val uiState by remember {
         DownloadsRepository.ensureLoaded()
@@ -240,7 +241,7 @@ fun rememberDownloadsEmbeddedState(): DownloadsEmbeddedState {
     return state
 }
 
-fun LazyListScope.downloadsEmbeddedContent(
+internal fun LazyListScope.downloadsEmbeddedContent(
     state: DownloadsEmbeddedState,
     onOpenDownload: (DownloadItem) -> Unit,
 ) {
@@ -278,7 +279,7 @@ fun LazyListScope.downloadsEmbeddedContent(
 }
 
 @Composable
-fun DownloadsEmbeddedDialogs(
+internal fun DownloadsEmbeddedDialogs(
     state: DownloadsEmbeddedState,
     onOpenDownload: (DownloadItem) -> Unit,
     onOpenDetails: (DownloadItem) -> Unit,

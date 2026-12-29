@@ -1,22 +1,5 @@
 package com.nuvio.app.features.home
 
-/**
- * Hero continue-watching age gate: entries last watched within
- * [maxAgeHours] may appear in the hero; older ones stay in the Continue
- * Watching row only. 0 (or less) means no limit. Unknown timestamps
- * (<= 0) are kept, so missing data never hides a title.
- */
-internal fun isWithinHeroContinueWatchingAge(
-    lastUpdatedEpochMs: Long,
-    nowEpochMs: Long,
-    maxAgeHours: Int,
-): Boolean {
-    if (maxAgeHours <= 0) return true
-    if (lastUpdatedEpochMs <= 0L || nowEpochMs <= 0L) return true
-    val ageMs = nowEpochMs - lastUpdatedEpochMs
-    if (ageMs < 0L) return true
-    return ageMs <= maxAgeHours * 3_600_000L
-}
 
 import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.addons.AddonRepository
@@ -61,6 +44,24 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlin.math.absoluteValue
 import kotlin.random.Random
+
+/**
+ * Hero continue-watching age gate: entries last watched within
+ * [maxAgeHours] may appear in the hero; older ones stay in the Continue
+ * Watching row only. 0 (or less) means no limit. Unknown timestamps
+ * (<= 0) are kept, so missing data never hides a title.
+ */
+internal fun isWithinHeroContinueWatchingAge(
+    lastUpdatedEpochMs: Long,
+    nowEpochMs: Long,
+    maxAgeHours: Int,
+): Boolean {
+    if (maxAgeHours <= 0) return true
+    if (lastUpdatedEpochMs <= 0L || nowEpochMs <= 0L) return true
+    val ageMs = nowEpochMs - lastUpdatedEpochMs
+    if (ageMs < 0L) return true
+    return ageMs <= maxAgeHours * 3_600_000L
+}
 
 object HomeRepository {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
