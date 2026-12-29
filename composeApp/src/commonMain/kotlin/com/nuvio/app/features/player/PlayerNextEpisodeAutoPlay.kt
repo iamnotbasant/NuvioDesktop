@@ -55,6 +55,7 @@ internal fun PlayerScreenRuntime.isAtNextEpisodeThreshold(): Boolean {
             preloadNextEpisodeSources()
         }
     }
+    maybeStartNextEpisodePrebuffer()
     return playbackSnapshot.isEnded || PlayerNextEpisodeRules.shouldShowNextEpisodeCard(
         positionMs = playbackSnapshot.positionMs,
         durationMs = playbackSnapshot.durationMs,
@@ -109,6 +110,39 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
 
     // Offline: the auto-play fan-out is a network search, so skip it entirely.
     if (isNetworkOffline()) return null
+
+    // Prebuffered in the background minutes ago: source already verified
+    // alive and its first bytes cached, so transition needs no search.
+    val prebuffered = NextEpisodePrebuffer.preparedFor(nextVideoId)
+    if (prebuffered != null) {
+        previousJob?.cancel()
+        return launch {
+            onSearchingChanged(false)
+            onSourceNameChanged(
+                (prebuffered.stream.name?.takeIf { it.isNotBlank() }
+                    ?: prebuffered.stream.addonName).trim(),
+            )
+            com.nuvio.app.core.activity.ActivityLog.log(
+                "Prebuffer",
+                "Transition: prebuffered source playing " +
+                    "(${prebuffered.cachedBytes / (1024 * 1024)} MB pehle se taiyaar, " +
+                    "${prebuffered.deadSourceKeys.size} dead source background me skip hue)",
+            )
+            for (i in 3 downTo 1) {
+                onCountdownChanged(i)
+                delay(1000)
+            }
+            onEpisodeStreamSelected(
+                prebuffered.stream,
+                nextVideo,
+                PlayerSourceFallbackTried(keys = prebuffered.deadSourceKeys, attempts = prebuffered.deadSourceKeys.size),
+            )
+            NextEpisodePrebuffer.clear()
+            onNextEpisodeCardVisibleChanged(false)
+            onCountdownChanged(null)
+            onSourceNameChanged(null)
+        }
+    }
 
     previousJob?.cancel()
     onSearchingChanged(true)
@@ -365,4 +399,53 @@ internal fun PlayerScreenRuntime.cancelNextEpisodePreload() {
     nextEpisodePreloadJob?.cancel()
     nextEpisodePreloadJob = null
     nextEpisodePreloadTriggered = false
+}
+
+/**
+ * Silent prebuffer: minutes before the end (setting, default 6), verify the
+ * next episode's best direct source in the background and cache its first
+ * bytes. Nothing is shown on screen. Seeking back well before the lead
+ * window cancels it so data is not wasted.
+ */
+internal fun PlayerScreenRuntime.maybeStartNextEpisodePrebuffer() {
+    val minutes = playerSettingsUiState.nextEpisodePrebufferMinutes
+    val nextEp = nextEpisodeInfo ?: return
+    if (minutes <= 0 || nextEp.hasAired != true) return
+    if (!playerSettingsUiState.streamAutoPlayNextEpisodeEnabled) return
+    if (isNetworkOffline()) return
+    val remainingMs = playbackSnapshot.durationMs - playbackSnapshot.positionMs
+    if (nextEpisodePrebufferVideoId == nextEp.videoId) {
+        // Seeked back far before the lead window: cancel, can re-trigger later.
+        if (remainingMs > (minutes + 2) * 60_000L && NextEpisodePrebuffer.preparedFor(nextEp.videoId) == null) {
+            nextEpisodePrebufferJob?.cancel()
+            nextEpisodePrebufferJob = null
+            nextEpisodePrebufferVideoId = null
+        }
+        return
+    }
+    if (!NextEpisodePrebuffer.shouldStart(
+            positionMs = playbackSnapshot.positionMs,
+            durationMs = playbackSnapshot.durationMs,
+            minutes = minutes,
+        )
+    ) return
+    val type = contentType ?: parentMetaType
+    nextEpisodePrebufferVideoId = nextEp.videoId
+    nextEpisodePrebufferJob?.cancel()
+    nextEpisodePrebufferJob = scope.launch {
+        NextEpisodePrebuffer.prepare(
+            type = type,
+            parentMetaId = parentMetaId,
+            videoId = nextEp.videoId,
+            season = nextEp.season,
+            episode = nextEp.episode,
+            minutes = minutes,
+        )
+    }
+}
+
+internal fun PlayerScreenRuntime.cancelNextEpisodePrebuffer() {
+    nextEpisodePrebufferJob?.cancel()
+    nextEpisodePrebufferJob = null
+    nextEpisodePrebufferVideoId = null
 }

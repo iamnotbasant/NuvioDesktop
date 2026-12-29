@@ -47,6 +47,7 @@ data class HomeCatalogSettingsUiState(
     val showCatalogType: Boolean = true,
     val hideUnreleasedContent: Boolean = false,
     val followAddonsOrder: Boolean = false,
+    val heroContinueWatchingMaxAgeHours: Int = HomeCatalogSettingsRepository.DEFAULT_HERO_CONTINUE_WATCHING_MAX_AGE_HOURS,
     val items: List<HomeCatalogSettingsItem> = emptyList(),
 ) {
     val signature: String
@@ -58,6 +59,8 @@ data class HomeCatalogSettingsUiState(
             append(hideUnreleasedContent)
             append('|')
             append(followAddonsOrder)
+            append('|')
+            append(heroContinueWatchingMaxAgeHours)
             append('|')
             append(
                 items.joinToString(separator = "|") { item ->
@@ -78,6 +81,8 @@ internal data class HomeCatalogSettingsSnapshot(
     val heroEnabled: Boolean,
     val showCatalogType: Boolean,
     val hideUnreleasedContent: Boolean,
+    val heroContinueWatchingMaxAgeHours: Int =
+        HomeCatalogSettingsRepository.DEFAULT_HERO_CONTINUE_WATCHING_MAX_AGE_HOURS,
     val preferences: Map<String, HomeCatalogPreference>,
 )
 
@@ -96,11 +101,14 @@ private data class StoredHomeCatalogSettingsPayload(
     val showCatalogType: Boolean = true,
     val hideUnreleasedContent: Boolean = false,
     val followAddonsOrder: Boolean = false,
+    val heroContinueWatchingMaxAgeHours: Int = 24,
     val items: List<StoredHomeCatalogPreference> = emptyList(),
 )
 
 object HomeCatalogSettingsRepository {
     const val HERO_SOURCE_SELECTION_LIMIT = 6
+    const val DEFAULT_HERO_CONTINUE_WATCHING_MAX_AGE_HOURS = 24
+    const val MAX_HERO_CONTINUE_WATCHING_MAX_AGE_HOURS = 168
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -134,6 +142,7 @@ object HomeCatalogSettingsRepository {
     private var showCatalogType = true
     private var hideUnreleasedContent = false
     private var followAddonsOrder = false
+    private var heroContinueWatchingMaxAgeHours = DEFAULT_HERO_CONTINUE_WATCHING_MAX_AGE_HOURS
 
     fun onProfileChanged() {
         hasLoaded = false
@@ -142,6 +151,7 @@ object HomeCatalogSettingsRepository {
         showCatalogType = true
         hideUnreleasedContent = false
         followAddonsOrder = false
+        heroContinueWatchingMaxAgeHours = DEFAULT_HERO_CONTINUE_WATCHING_MAX_AGE_HOURS
         definitions = emptyList()
         collectionDefinitions = emptyList()
         snapshotRef.value = emptySnapshot
@@ -162,6 +172,7 @@ object HomeCatalogSettingsRepository {
         showCatalogType = true
         hideUnreleasedContent = false
         followAddonsOrder = false
+        heroContinueWatchingMaxAgeHours = DEFAULT_HERO_CONTINUE_WATCHING_MAX_AGE_HOURS
         snapshotRef.value = emptySnapshot
         lastPersistedPayload = null
         _uiState.value = HomeCatalogSettingsUiState()
@@ -243,6 +254,20 @@ object HomeCatalogSettingsRepository {
         HomeRepository.applyCurrentSettings()
     }
 
+    fun setHeroContinueWatchingMaxAgeHours(hours: Int) {
+        ensureLoaded()
+        val coerced = hours.coerceIn(0, MAX_HERO_CONTINUE_WATCHING_MAX_AGE_HOURS)
+        if (heroContinueWatchingMaxAgeHours == coerced) return
+        heroContinueWatchingMaxAgeHours = coerced
+        publish()
+        persist()
+        HomeRepository.applyCurrentSettings()
+        com.nuvio.app.core.activity.ActivityLog.log(
+            "Hero",
+            "Hero Continue Watching limit set to ${if (coerced == 0) "no limit" else "$coerced hours"}",
+        )
+    }
+
     fun setShowCatalogType(enabled: Boolean) {
         ensureLoaded()
         if (showCatalogType == enabled) return
@@ -302,6 +327,7 @@ object HomeCatalogSettingsRepository {
         showCatalogType = true
         hideUnreleasedContent = false
         followAddonsOrder = false
+        heroContinueWatchingMaxAgeHours = DEFAULT_HERO_CONTINUE_WATCHING_MAX_AGE_HOURS
         preferences = emptyMap()
         normalizePreferences()
         publish()
@@ -377,6 +403,8 @@ object HomeCatalogSettingsRepository {
             showCatalogType = parsedPayload.showCatalogType
             hideUnreleasedContent = parsedPayload.hideUnreleasedContent
             followAddonsOrder = parsedPayload.followAddonsOrder
+            heroContinueWatchingMaxAgeHours = parsedPayload.heroContinueWatchingMaxAgeHours
+                .coerceIn(0, MAX_HERO_CONTINUE_WATCHING_MAX_AGE_HOURS)
             preferences = parsedPayload.items.associateBy { it.key }
             publish()
             return
@@ -444,6 +472,7 @@ object HomeCatalogSettingsRepository {
             heroEnabled = heroEnabled,
             showCatalogType = showCatalogType,
             hideUnreleasedContent = hideUnreleasedContent,
+            heroContinueWatchingMaxAgeHours = heroContinueWatchingMaxAgeHours,
             preferences = preferences.mapValues { (key, value) ->
                 HomeCatalogPreference(
                     customTitle = value.customTitle,
@@ -493,6 +522,7 @@ object HomeCatalogSettingsRepository {
             showCatalogType = showCatalogType,
             hideUnreleasedContent = hideUnreleasedContent,
             followAddonsOrder = followAddonsOrder,
+            heroContinueWatchingMaxAgeHours = heroContinueWatchingMaxAgeHours,
             items = items,
         )
         if (_uiState.value != nextState) _uiState.value = nextState
@@ -505,6 +535,7 @@ object HomeCatalogSettingsRepository {
                 showCatalogType = showCatalogType,
                 hideUnreleasedContent = hideUnreleasedContent,
                 followAddonsOrder = followAddonsOrder,
+                heroContinueWatchingMaxAgeHours = heroContinueWatchingMaxAgeHours,
                 items = preferences.values.sortedBy { it.order },
             ),
         )

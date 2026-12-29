@@ -144,6 +144,7 @@ data class PlayerSettingsUiState(
     val nextEpisodeThresholdPercent: Float = 99f,
     val nextEpisodeThresholdMinutesBeforeEnd: Float = 2f,
     val preloadNextEpisodeSources: Boolean = false,
+    val nextEpisodePrebufferMinutes: Int = NextEpisodePrebuffer.DEFAULT_MINUTES,
     val stillWatchingEnabled: Boolean = false,
     val stillWatchingEpisodeThreshold: Int = DEFAULT_STILL_WATCHING_EPISODE_THRESHOLD,
     val useLibass: Boolean = true,
@@ -277,6 +278,7 @@ object PlayerSettingsRepository {
     private var nextEpisodeThresholdPercent = 99f
     private var nextEpisodeThresholdMinutesBeforeEnd = 2f
     private var preloadNextEpisodeSources = false
+    private var nextEpisodePrebufferMinutes = NextEpisodePrebuffer.DEFAULT_MINUTES
     private var stillWatchingEnabled = false
     private var stillWatchingEpisodeThreshold = DEFAULT_STILL_WATCHING_EPISODE_THRESHOLD
     private var useLibass = true
@@ -395,6 +397,7 @@ object PlayerSettingsRepository {
         nextEpisodeThresholdPercent = 99f
         nextEpisodeThresholdMinutesBeforeEnd = 2f
         preloadNextEpisodeSources = false
+        nextEpisodePrebufferMinutes = NextEpisodePrebuffer.DEFAULT_MINUTES
         stillWatchingEnabled = false
         stillWatchingEpisodeThreshold = DEFAULT_STILL_WATCHING_EPISODE_THRESHOLD
         useLibass = true
@@ -609,6 +612,8 @@ object PlayerSettingsRepository {
         nextEpisodeThresholdPercent = PlayerSettingsStorage.loadNextEpisodeThresholdPercent() ?: 99f
         nextEpisodeThresholdMinutesBeforeEnd = PlayerSettingsStorage.loadNextEpisodeThresholdMinutesBeforeEnd() ?: 2f
         preloadNextEpisodeSources = PlayerSettingsStorage.loadPreloadNextEpisodeSources() ?: false
+        nextEpisodePrebufferMinutes = (PlayerSettingsStorage.loadNextEpisodePrebufferMinutes()
+            ?: NextEpisodePrebuffer.DEFAULT_MINUTES).coerceIn(0, NextEpisodePrebuffer.MAX_MINUTES)
         stillWatchingEnabled = PlayerSettingsStorage.loadStillWatchingEnabled() ?: false
         stillWatchingEpisodeThreshold = (
             PlayerSettingsStorage.loadStillWatchingEpisodeThreshold() ?: DEFAULT_STILL_WATCHING_EPISODE_THRESHOLD
@@ -1438,6 +1443,16 @@ object PlayerSettingsRepository {
         PlayerSettingsStorage.savePreloadNextEpisodeSources(enabled)
     }
 
+    fun setNextEpisodePrebufferMinutes(minutes: Int) {
+        ensureLoaded()
+        val coerced = minutes.coerceIn(0, NextEpisodePrebuffer.MAX_MINUTES)
+        if (nextEpisodePrebufferMinutes == coerced) return
+        nextEpisodePrebufferMinutes = coerced
+        publish()
+        PlayerSettingsStorage.saveNextEpisodePrebufferMinutes(coerced)
+        com.nuvio.app.core.activity.ActivityLog.log("Prebuffer", "Next episode prebuffer lead time set to ${if (coerced == 0) "Off" else "$coerced min"}")
+    }
+
     fun setStillWatchingEnabled(enabled: Boolean) {
         ensureLoaded()
         if (stillWatchingEnabled == enabled) return
@@ -1757,6 +1772,7 @@ object PlayerSettingsRepository {
             nextEpisodeThresholdPercent = nextEpisodeThresholdPercent,
             nextEpisodeThresholdMinutesBeforeEnd = nextEpisodeThresholdMinutesBeforeEnd,
             preloadNextEpisodeSources = preloadNextEpisodeSources,
+            nextEpisodePrebufferMinutes = nextEpisodePrebufferMinutes,
             stillWatchingEnabled = stillWatchingEnabled,
             stillWatchingEpisodeThreshold = stillWatchingEpisodeThreshold,
             useLibass = useLibass,

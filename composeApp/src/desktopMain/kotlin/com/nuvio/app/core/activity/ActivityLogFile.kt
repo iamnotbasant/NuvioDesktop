@@ -3,6 +3,11 @@ package com.nuvio.app.core.activity
 import com.nuvio.app.core.build.AppVersionConfig
 import com.nuvio.app.features.downloads.DiskDownloadHooks
 import com.nuvio.app.features.settings.SettingsBackup
+import com.nuvio.app.features.player.NextEpisodePrebuffer
+import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.features.player.desktop.ParallelStreamProxy
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import javax.swing.JFileChooser
 import java.io.File
 import java.time.LocalDateTime
@@ -91,6 +96,26 @@ internal object ActivityLogFile {
                     null
                 }
             }.getOrNull()
+        }
+        // Next-episode prebuffer: silently cache the chosen source's first
+        // bytes in the Parallel proxy so the transition starts from memory.
+        NextEpisodePrebuffer.dataPrebufferHook = { stream ->
+            val url = stream.playableDirectUrl
+            if (url == null) {
+                0L
+            } else {
+                val settings = PlayerSettingsRepository.uiState.value
+                val headers = stream.behaviorHints.proxyHeaders?.request.orEmpty()
+                withContext(Dispatchers.IO) {
+                    ParallelStreamProxy.prewarmNext(
+                        sourceUrl = url,
+                        headers = headers,
+                        connectionCount = settings.parallelConnectionCount,
+                        chunkSizeMb = settings.parallelChunkSizeMb,
+                        maxBytes = 32L * 1024 * 1024,
+                    )
+                }
+            }
         }
         val stamp = LocalDateTime.now()
             .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))

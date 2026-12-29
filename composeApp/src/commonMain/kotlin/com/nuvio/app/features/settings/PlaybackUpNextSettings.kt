@@ -113,6 +113,16 @@ internal fun PlaybackUpNextSettings(
                     onCheckedChange = PlayerSettingsRepository::setPreloadNextEpisodeSources,
                 )
                 SettingsGroupDivider(isTablet = isTablet)
+                SettingsSliderRow(
+                    title = stringResource(Res.string.settings_playback_next_episode_prebuffer),
+                    value = settings.nextEpisodePrebufferMinutes,
+                    valueText = { if (it == 0) "Off" else "$it min" },
+                    valueRange = 0..com.nuvio.app.features.player.NextEpisodePrebuffer.MAX_MINUTES,
+                    step = 1,
+                    isTablet = isTablet,
+                    onValueChange = PlayerSettingsRepository::setNextEpisodePrebufferMinutes,
+                )
+                SettingsGroupDivider(isTablet = isTablet)
                 var showThresholdModeDialog by remember { mutableStateOf(false) }
                 SettingsNavigationRow(
                     title = stringResource(Res.string.settings_playback_threshold_mode),

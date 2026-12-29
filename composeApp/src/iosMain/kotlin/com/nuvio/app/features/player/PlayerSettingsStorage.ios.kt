@@ -113,6 +113,7 @@ actual object PlayerSettingsStorage {
     private const val nextEpisodeThresholdPercentKey = "next_episode_threshold_percent_v2"
     private const val nextEpisodeThresholdMinutesBeforeEndKey = "next_episode_threshold_minutes_before_end_v2"
     private const val preloadNextEpisodeSourcesKey = "preload_next_episode_sources"
+    private const val nextEpisodePrebufferMinutesKey = "next_episode_prebuffer_minutes"
     private const val stillWatchingEnabledKey = "still_watching_enabled"
     private const val stillWatchingEpisodeThresholdKey = "still_watching_episode_threshold"
     private const val useLibassKey = "use_libass"
@@ -1220,6 +1221,12 @@ actual object PlayerSettingsStorage {
 
     actual fun savePreloadNextEpisodeSources(enabled: Boolean) {
         saveBoolean(preloadNextEpisodeSourcesKey, enabled)
+    }
+
+    actual fun loadNextEpisodePrebufferMinutes(): Int? = loadInt(nextEpisodePrebufferMinutesKey)
+
+    actual fun saveNextEpisodePrebufferMinutes(minutes: Int) {
+        saveInt(nextEpisodePrebufferMinutesKey, minutes)
     }
 
     actual fun loadStillWatchingEnabled(): Boolean? = loadBoolean(stillWatchingEnabledKey)

@@ -807,6 +807,7 @@
     <string name="settings_homescreen_section_hero_sources">HERO CATALOGS</string>
     <string name="settings_homescreen_selected_count">%1$d of %2$d selected</string>
     <string name="settings_homescreen_show_hero">Show Hero Section</string>
+    <string name="settings_homescreen_hero_continue_watching_hours">Hero Continue Watching (hours)</string>
     <string name="settings_homescreen_show_hero_description">Display hero carousel at top of home.</string>
     <string name="settings_homescreen_background_mode_description">Choose how the hero artwork blends into the Home background.</string>
     <string name="layout_hide_unreleased">Hide Unreleased Content</string>
@@ -1259,6 +1260,8 @@
     <string name="settings_playback_reuse_binge_group_description">Remember and reuse the last binge group across sessions (Continue Watching, Details, etc.).</string>
     <string name="settings_playback_preload_next_episode">Preload Next Episode Sources</string>
     <string name="settings_playback_preload_next_episode_description">Start searching for sources in the background before the next episode button appears.</string>
+    <string name="settings_playback_next_episode_prebuffer">Next Episode Prebuffer (minutes)</string>
+    <string name="settings_playback_next_episode_prebuffer_description">Silently verify the next episode source and cache its first data this many minutes before the end, so it starts instantly. 0 turns it off.</string>
     <string name="settings_playback_preferred_audio_language">Preferred Audio Language</string>
     <string name="settings_playback_preferred_subtitle_language">Preferred Language</string>
     <string name="settings_playback_presets">Presets</string>

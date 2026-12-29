@@ -1093,6 +1093,30 @@ internal class NativePlayerController(
             publishNetworkStatus(DesktopNetworkStatus(parallelState = ParallelPlaybackState.Off, sourceTag = sourceTag))
             return resolvedSource to pending.headerLines
         }
+        // Next-episode prebuffer: adopt the proxy warmed minutes ago so MPV
+        // reads the already-cached first bytes instead of a cold start.
+        val prewarmed = ParallelStreamProxy.adoptPrewarmed(
+            sourceUrl = pending.sourceUrl,
+            headers = pending.headerLines.toHeaderMap(),
+        )
+        if (prewarmed != null) {
+            synchronized(lifecycleLock) {
+                parallelProxy = prewarmed
+            }
+            publishNetworkStatus(
+                DesktopNetworkStatus(
+                    parallelState = ParallelPlaybackState.Active,
+                    connectionCount = pending.parallelConnectionCount,
+                    sourceTag = sourceTag,
+                ),
+            )
+            com.nuvio.app.core.activity.ActivityLog.log(
+                "Prebuffer",
+                "Prewarmed Parallel proxy adopted at transition " +
+                    "(${prewarmed.cachedBytes() / (1024 * 1024)} MB cached)",
+            )
+            return prewarmed.localUrl to emptyList()
+        }
         publishNetworkStatus(DesktopNetworkStatus(parallelState = ParallelPlaybackState.Checking, sourceTag = sourceTag))
         val proxy = ParallelStreamProxy.start(
             sourceUrl = pending.sourceUrl,

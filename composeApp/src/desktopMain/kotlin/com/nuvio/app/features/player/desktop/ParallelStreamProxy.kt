@@ -56,6 +56,30 @@ internal class ParallelStreamProxy private constructor(
     private val fetchedBytesTotal = AtomicLong(0L)
 
     fun fetchedBytes(): Long = fetchedBytesTotal.get()
+
+    /**
+     * Bounded chunk cache. Normal playback only ever reads forward, so this
+     * mainly serves the next-episode prebuffer: bytes fetched silently
+     * minutes before the transition are handed to MPV from memory.
+     */
+    private val chunkCache = ConcurrentHashMap<Long, ByteArray>()
+    private val chunkCacheBytes = AtomicLong(0L)
+
+    fun cachedBytes(): Long = chunkCacheBytes.get()
+
+    /** Fetches the first [maxBytes] into the chunk cache, gently. Blocking. */
+    fun prewarm(maxBytes: Long): Long {
+        var chunkIndex = 0L
+        while (!closed.get() && chunkCacheBytes.get() < maxBytes) {
+            val start = chunkIndex * chunkBytes
+            if (start >= totalBytes) break
+            runCatching { fetchChunk(chunkIndex) }.getOrElse { break }
+            chunkIndex++
+            // Current episode has priority: pace the background fetch.
+            runCatching { Thread.sleep(150L) }
+        }
+        return chunkCacheBytes.get()
+    }
     private val client = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
@@ -90,6 +114,8 @@ internal class ParallelStreamProxy private constructor(
         runCatching { serverSocket.close() }
         client.dispatcher.cancelAll()
         client.connectionPool.evictAll()
+        chunkCache.clear()
+        chunkCacheBytes.set(0L)
     }
 
     private fun extensionHint(): String {
@@ -243,9 +269,16 @@ internal class ParallelStreamProxy private constructor(
     }
 
     private fun fetchChunk(chunkIndex: Long): ByteArray {
+        chunkCache[chunkIndex]?.let { return it }
         val start = chunkIndex * chunkBytes
         val endInclusive = minOf(start + chunkBytes - 1, totalBytes - 1)
-        return fetchRange(start, endInclusive)
+        val bytes = fetchRange(start, endInclusive)
+        if (chunkCacheBytes.get() + bytes.size <= MAX_CACHE_BYTES) {
+            if (chunkCache.putIfAbsent(chunkIndex, bytes) == null) {
+                chunkCacheBytes.addAndGet(bytes.size.toLong())
+            }
+        }
+        return bytes
     }
 
     private fun fetchRange(start: Long, endInclusive: Long): ByteArray {
@@ -317,6 +350,53 @@ internal class ParallelStreamProxy private constructor(
         }
 
         private const val MAX_WINDOW_BYTES = 64L * 1024 * 1024
+        private const val MAX_CACHE_BYTES = 48L * 1024 * 1024
+
+        /**
+         * Proxy pre-warmed for the next episode, keyed by the same hash as
+         * the probe cache. The player adopts it at the transition instead
+         * of opening a cold one, so MPV reads the prebuffered bytes.
+         */
+        @Volatile
+        private var prewarmed: Pair<String, ParallelStreamProxy>? = null
+
+        /**
+         * Starts a proxy for [sourceUrl] and silently caches its first
+         * [maxBytes]. Returns bytes cached (0 when range unsupported).
+         * Blocking; call off the UI thread. Any previous prewarmed proxy
+         * is closed.
+         */
+        fun prewarmNext(
+            sourceUrl: String,
+            headers: Map<String, String>,
+            connectionCount: Int,
+            chunkSizeMb: Int,
+            maxBytes: Long,
+        ): Long {
+            prewarmed?.second?.close()
+            prewarmed = null
+            val proxy = start(sourceUrl, headers, connectionCount, chunkSizeMb) ?: return 0L
+            val cached = proxy.prewarm(maxBytes)
+            if (cached <= 0L) {
+                proxy.close()
+                return 0L
+            }
+            prewarmed = probeCacheKey(sourceUrl, headers) to proxy
+            return cached
+        }
+
+        /** Hands the prewarmed proxy to the player if it matches this source. */
+        fun adoptPrewarmed(sourceUrl: String, headers: Map<String, String>): ParallelStreamProxy? {
+            val current = prewarmed ?: return null
+            if (current.first != probeCacheKey(sourceUrl, headers)) return null
+            prewarmed = null
+            return current.second
+        }
+
+        fun discardPrewarmed() {
+            prewarmed?.second?.close()
+            prewarmed = null
+        }
         private const val SLOW_CHUNK_TIMEOUT_MS = 6_000L
         private val SKIPPED_HEADERS = setOf("host", "range", "connection", "accept-encoding", "content-length")
         private val KNOWN_EXTENSIONS = setOf("mkv", "mp4", "m4v", "avi", "mov", "webm", "ts", "m2ts", "wmv", "flv")

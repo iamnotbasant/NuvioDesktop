@@ -1,5 +1,23 @@
 package com.nuvio.app.features.home
 
+/**
+ * Hero continue-watching age gate: entries last watched within
+ * [maxAgeHours] may appear in the hero; older ones stay in the Continue
+ * Watching row only. 0 (or less) means no limit. Unknown timestamps
+ * (<= 0) are kept, so missing data never hides a title.
+ */
+internal fun isWithinHeroContinueWatchingAge(
+    lastUpdatedEpochMs: Long,
+    nowEpochMs: Long,
+    maxAgeHours: Int,
+): Boolean {
+    if (maxAgeHours <= 0) return true
+    if (lastUpdatedEpochMs <= 0L || nowEpochMs <= 0L) return true
+    val ageMs = nowEpochMs - lastUpdatedEpochMs
+    if (ageMs < 0L) return true
+    return ageMs <= maxAgeHours * 3_600_000L
+}
+
 import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.addons.AddonRepository
 import com.nuvio.app.features.addons.enabledAddons
@@ -311,9 +329,21 @@ object HomeRepository {
             fun MetaPreview.isWatchedForHero(): Boolean =
                 WatchingState.isPosterWatched(watchedKeys, this, fullyWatchedKeys)
 
+            // Hero only: continue-watching older than the limit (default
+            // 24h, basant 29 Dec 2026) leaves the hero; the Continue
+            // Watching row itself is unchanged. 0 hours = no limit.
+            val heroMaxAgeHours = snapshot.heroContinueWatchingMaxAgeHours
+            val heroNowMs = com.nuvio.app.core.time.EpisodeReleaseDatePlatform.nowEpochMs()
             val continueWatchingHero = WatchProgressRepository.uiState.value.entries
                 .continueWatchingEntries(limit = 3)
                 .filter { entry -> !entry.isEffectivelyCompleted }
+                .filter { entry ->
+                    isWithinHeroContinueWatchingAge(
+                        lastUpdatedEpochMs = entry.lastUpdatedEpochMs,
+                        nowEpochMs = heroNowMs,
+                        maxAgeHours = heroMaxAgeHours,
+                    )
+                }
                 .map { entry ->
                     MetaPreview(
                         id = entry.parentMetaId,

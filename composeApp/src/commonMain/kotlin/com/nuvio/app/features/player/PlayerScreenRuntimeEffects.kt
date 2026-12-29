@@ -507,6 +507,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
             playerController?.clearNowPlayingInfo()
             P2pStreamingEngine.shutdown()
             cancelNextEpisodePreload()
+            cancelNextEpisodePrebuffer()
             PlayerStreamsRepository.clearAll()
         }
     }
