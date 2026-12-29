@@ -17,6 +17,7 @@ import java.net.http.HttpClient
 import java.net.http.HttpRequest
 import java.net.http.HttpResponse
 import java.nio.file.Files
+import java.nio.file.OpenOption
 import java.nio.file.LinkOption.NOFOLLOW_LINKS
 import java.nio.file.StandardOpenOption.APPEND
 import java.nio.file.StandardOpenOption.CREATE
@@ -215,9 +216,9 @@ actual object AppUpdaterPlatform {
             var downloadedBytes = if (appending) resumeFrom else 0L
             response.body()?.use { input ->
                 val options = if (appending) {
-                    arrayOf(CREATE, APPEND, NOFOLLOW_LINKS)
+                    arrayOf<OpenOption>(CREATE, APPEND, NOFOLLOW_LINKS)
                 } else {
-                    arrayOf(CREATE, WRITE, TRUNCATE_EXISTING, NOFOLLOW_LINKS)
+                    arrayOf<OpenOption>(CREATE, WRITE, TRUNCATE_EXISTING, NOFOLLOW_LINKS)
                 }
                 Files.newOutputStream(partFile, *options).use { output ->
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
