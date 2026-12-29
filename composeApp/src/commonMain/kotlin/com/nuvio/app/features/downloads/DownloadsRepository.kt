@@ -1,5 +1,6 @@
 package com.nuvio.app.features.downloads
 
+import com.nuvio.app.core.activity.ActivityLog
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.p2p.buildP2pMagnetUri
 import com.nuvio.app.features.player.SubtitleRequestExtras
@@ -26,13 +27,130 @@ object DownloadsRepository {
     private val _hasUnseenCompleted = MutableStateFlow(false)
     val hasUnseenCompleted: StateFlow<Boolean> = _hasUnseenCompleted.asStateFlow()
 
+    private val _diskSettings = MutableStateFlow(DiskDownloadSettings())
+    val diskSettings: StateFlow<DiskDownloadSettings> = _diskSettings.asStateFlow()
+
     private val activeHandles = mutableMapOf<String, DownloadsTaskHandle>()
+    private val lastLoggedProgressBucket = mutableMapOf<String, Int>()
     private var hasLoaded = false
     private var nextDownloadOrdinal = 0L
 
     fun ensureLoaded() {
         if (hasLoaded) return
         loadFromDisk()
+    }
+
+    fun setDiskDownloadMode(mode: DiskDownloadMode) {
+        ensureLoaded()
+        _diskSettings.value = _diskSettings.value.copy(mode = mode)
+        persist()
+        ActivityLog.log("Download", "Disk download mode set to $mode")
+    }
+
+    fun setDiskDownloadFolder(folderPath: String?) {
+        ensureLoaded()
+        _diskSettings.value = _diskSettings.value.copy(folderPath = folderPath?.trim()?.takeIf { it.isNotBlank() })
+        persist()
+        ActivityLog.log("Download", "Download save folder set to ${_diskSettings.value.folderPath ?: "default (Downloads/Nuvio Enhanced)"}")
+    }
+
+    fun setAutoDeleteHours(hours: Int) {
+        ensureLoaded()
+        _diskSettings.value = _diskSettings.value.copy(autoDeleteHours = hours.coerceIn(1, MAX_AUTO_DELETE_HOURS))
+        persist()
+        ActivityLog.log("Download", "Auto-delete after ${_diskSettings.value.autoDeleteHours}h")
+    }
+
+    /** Deletes expired auto-downloads (file + entry). Called on load and when lists open. */
+    fun cleanupExpiredDownloads() {
+        ensureLoaded()
+        val now = DownloadsClock.nowEpochMs()
+        val expired = _uiState.value.items.filter { isDownloadExpired(it, now) }
+        expired.forEach { item ->
+            activeHandles.remove(item.id)?.cancel()
+            DownloadsPlatformDownloader.removeFile(playableLocalFileUri(item) ?: item.localFileUri)
+            removePartial(item)
+            ActivityLog.log("Download", "Auto-deleted expired download '${item.title}' (24h rule)")
+        }
+        if (expired.isNotEmpty()) {
+            publish(_uiState.value.items.filterNot { item -> expired.any { it.id == item.id } })
+            persist()
+        }
+    }
+
+    private fun removePartial(item: DownloadItem) {
+        val dir = item.downloadDir
+        if (dir.isNullOrBlank()) {
+            DownloadsPlatformDownloader.removePartialFile(item.fileName)
+        } else {
+            DownloadsPlatformDownloader.removeFile(dir.trimEnd('/', '\\') + "/" + item.fileName + ".part")
+        }
+    }
+
+    /**
+     * Disk mode: while a direct-file stream plays, save it to disk in the
+     * background (single sequential connection, so Parallel playback keeps
+     * priority). Torrent/HLS/DASH stay RAM-only. Existing download for the
+     * same title is kept, never replaced under the player.
+     */
+    fun maybeAutoDownload(
+        contentType: String,
+        videoId: String,
+        parentMetaId: String,
+        parentMetaType: String,
+        title: String,
+        logo: String?,
+        poster: String?,
+        background: String?,
+        seasonNumber: Int?,
+        episodeNumber: Int?,
+        episodeTitle: String?,
+        episodeThumbnail: String?,
+        stream: StreamItem,
+    ) {
+        ensureLoaded()
+        cleanupExpiredDownloads()
+        val settings = _diskSettings.value
+        val directUrl = stream.playableDirectUrl?.trim()?.takeIf { it.isNotBlank() }
+        val isTorrent = directUrl == null && stream.p2pInfoHash != null
+        val downloadable = directUrl != null && directUrl.isSupportedDownloadUrl() &&
+            stream.behaviorHints.clearKeys == null
+        when (decideDiskDownload(settings.mode, isTorrent, downloadable)) {
+            DiskDownloadDecision.RamOnlyBySetting ->
+                ActivityLog.log("Download", "RAM mode (setting): '$title' not saved to disk")
+            DiskDownloadDecision.RamOnlyTorrent ->
+                ActivityLog.log("Download", "RAM mode: '$title' is torrent, cannot save as file")
+            DiskDownloadDecision.RamOnlyNotDownloadable ->
+                ActivityLog.log("Download", "RAM mode: '$title' stream is not a downloadable file (HLS/DASH/other)")
+            DiskDownloadDecision.SaveToDisk -> {
+                val logicalKey = buildLogicalKey(parentMetaId, seasonNumber, episodeNumber)
+                val existing = _uiState.value.items.firstOrNull { it.logicalContentKey == logicalKey }
+                if (existing != null && existing.status != DownloadStatus.Failed) {
+                    ActivityLog.log("Download", "Disk mode: '$title' already in Downloads (${existing.status}), not downloading again")
+                    return
+                }
+                ActivityLog.log(
+                    "Download",
+                    "Disk mode (${settings.mode}): saving '$title' while playing, auto-delete in ${settings.autoDeleteHours}h",
+                )
+                enqueueFromStream(
+                    contentType = contentType,
+                    videoId = videoId,
+                    parentMetaId = parentMetaId,
+                    parentMetaType = parentMetaType,
+                    title = title,
+                    logo = logo,
+                    poster = poster,
+                    background = background,
+                    seasonNumber = seasonNumber,
+                    episodeNumber = episodeNumber,
+                    episodeTitle = episodeTitle,
+                    episodeThumbnail = episodeThumbnail,
+                    stream = stream,
+                    autoDownload = true,
+                )
+            }
+        }
     }
 
     fun onProfileChanged() {
@@ -128,6 +246,7 @@ object DownloadsRepository {
         episodeTitle: String?,
         episodeThumbnail: String?,
         stream: StreamItem,
+        autoDownload: Boolean = false,
     ): DownloadEnqueueResult {
         ensureLoaded()
 
@@ -175,7 +294,7 @@ object DownloadsRepository {
             replacedExisting = true
             activeHandles.remove(existing.id)?.cancel()
             DownloadsPlatformDownloader.removeFile(playableLocalFileUri(existing) ?: existing.localFileUri)
-            DownloadsPlatformDownloader.removePartialFile(existing.fileName)
+            removePartial(existing)
             currentItems.removeAll { it.id == existing.id }
         }
 
@@ -227,6 +346,9 @@ object DownloadsRepository {
             errorMessage = null,
             createdAtEpochMs = now,
             updatedAtEpochMs = now,
+            autoDownload = autoDownload,
+            expiresAtEpochMs = if (autoDownload) downloadExpiryEpochMs(now, _diskSettings.value) else null,
+            downloadDir = _diskSettings.value.folderPath,
         )
 
         currentItems.add(0, item)
@@ -309,7 +431,8 @@ object DownloadsRepository {
 
         activeHandles.remove(downloadId)?.cancel()
         DownloadsPlatformDownloader.removeFile(playableLocalFileUri(item) ?: item.localFileUri)
-        DownloadsPlatformDownloader.removePartialFile(item.fileName)
+        removePartial(item)
+        ActivityLog.log("Download", "Deleted download '${item.title}' by hand")
 
         publish(_uiState.value.items.filterNot { it.id == downloadId })
         persist()
@@ -325,6 +448,7 @@ object DownloadsRepository {
             return
         }
 
+        _diskSettings.value = DownloadsCodec.decodeSettings(payload)
         var shouldPersistNormalized = false
         val normalized = DownloadsCodec.decodeItems(payload)
             .map { item ->
@@ -342,7 +466,8 @@ object DownloadsRepository {
         if (shouldPersistNormalized) {
             persist()
         }
-        normalized.filter { it.status == DownloadStatus.Downloading && it.id !in activeHandles }
+        cleanupExpiredDownloads()
+        _uiState.value.items.filter { it.status == DownloadStatus.Downloading && it.id !in activeHandles }
             .forEach(::startDownload)
     }
 
@@ -352,6 +477,17 @@ object DownloadsRepository {
         val handle = DownloadsPlatformDownloader.start(
             request = request,
             onProgress = { downloadedBytes, totalBytes ->
+                val total = totalBytes?.takeIf { it > 0L }
+                if (total != null) {
+                    val bucket = (downloadedBytes * 4L / total).toInt().coerceIn(0, 4)
+                    if (bucket > (lastLoggedProgressBucket[item.id] ?: 0)) {
+                        lastLoggedProgressBucket[item.id] = bucket
+                        ActivityLog.log(
+                            "Download",
+                            "Downloading '${item.title}': ${bucket * 25}% (${downloadedBytes / 1_000_000L}/${total / 1_000_000L} MB)",
+                        )
+                    }
+                }
                 mutateItem(item.id) { current ->
                     if (current.status != DownloadStatus.Downloading) {
                         current
@@ -367,6 +503,11 @@ object DownloadsRepository {
             },
             onSuccess = { localFileUri, totalBytes ->
                 activeHandles.remove(item.id)
+                ActivityLog.log(
+                    "Download",
+                    "Download complete: '${item.title}' (${(totalBytes ?: 0L) / 1_000_000L} MB)" +
+                        if (item.autoDownload) ", auto-delete in ${_diskSettings.value.autoDeleteHours}h" else "",
+                )
                 mutateItem(item.id) { current ->
                     if (current.status != DownloadStatus.Downloading) return@mutateItem current
                     current.copy(
@@ -457,7 +598,7 @@ object DownloadsRepository {
 
     private fun persist() {
         DownloadsStorage.savePayload(
-            DownloadsCodec.encodeItems(_uiState.value.items),
+            DownloadsCodec.encodeItems(_uiState.value.items, _diskSettings.value),
         )
     }
 
@@ -494,6 +635,7 @@ object DownloadsRepository {
 @Serializable
 private data class StoredDownloadsPayload(
     val items: List<DownloadItem> = emptyList(),
+    val diskSettings: DiskDownloadSettings = DiskDownloadSettings(),
 )
 
 private object DownloadsCodec {
@@ -507,10 +649,16 @@ private object DownloadsCodec {
             json.decodeFromString<StoredDownloadsPayload>(payload).items
         }.getOrDefault(emptyList())
 
-    fun encodeItems(items: Collection<DownloadItem>): String =
+    fun decodeSettings(payload: String): DiskDownloadSettings =
+        runCatching {
+            json.decodeFromString<StoredDownloadsPayload>(payload).diskSettings
+        }.getOrDefault(DiskDownloadSettings())
+
+    fun encodeItems(items: Collection<DownloadItem>, settings: DiskDownloadSettings): String =
         json.encodeToString(
             StoredDownloadsPayload(
                 items = items.toList(),
+                diskSettings = settings,
             ),
         )
 }

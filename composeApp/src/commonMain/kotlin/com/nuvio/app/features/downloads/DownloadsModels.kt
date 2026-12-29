@@ -53,6 +53,11 @@ data class DownloadItem(
     val errorMessage: String? = null,
     val createdAtEpochMs: Long,
     val updatedAtEpochMs: Long,
+    /** Saved automatically while playing (disk mode); expires after the set hours. */
+    val autoDownload: Boolean = false,
+    val expiresAtEpochMs: Long? = null,
+    /** Folder the file lives in; null = platform default downloads folder. */
+    val downloadDir: String? = null,
 ) {
     val isEpisode: Boolean
         get() = seasonNumber != null && episodeNumber != null

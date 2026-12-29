@@ -1,7 +1,9 @@
 package com.nuvio.app.core.activity
 
 import com.nuvio.app.core.build.AppVersionConfig
+import com.nuvio.app.features.downloads.DiskDownloadHooks
 import com.nuvio.app.features.settings.SettingsBackup
+import javax.swing.JFileChooser
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -26,6 +28,23 @@ internal object ActivityLogFile {
     }
 
     private val sessionFile: File by lazy {
+        DiskDownloadHooks.defaultFolderHook = {
+            File(File(System.getProperty("user.home").orEmpty(), "Downloads"), "Nuvio Enhanced").absolutePath
+        }
+        DiskDownloadHooks.pickFolderHook = {
+            runCatching {
+                val chooser = JFileChooser().apply {
+                    dialogTitle = "Choose download save folder"
+                    fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
+                    isAcceptAllFileFilterUsed = false
+                }
+                if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+                    chooser.selectedFile?.absolutePath
+                } else {
+                    null
+                }
+            }.getOrNull()
+        }
         val stamp = LocalDateTime.now()
             .format(DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmm"))
         File(logDir, "activity-log-$stamp.txt")
@@ -55,6 +74,23 @@ internal object ActivityLogFile {
         }
         SettingsBackup.readHook = {
             runCatching { backupFile.takeIf { it.exists() }?.readText() }.getOrNull()
+        }
+        DiskDownloadHooks.defaultFolderHook = {
+            File(File(System.getProperty("user.home").orEmpty(), "Downloads"), "Nuvio Enhanced").absolutePath
+        }
+        DiskDownloadHooks.pickFolderHook = {
+            runCatching {
+                val chooser = JFileChooser().apply {
+                    dialogTitle = "Choose download save folder"
+                    fileSelectionMode = JFileChooser.DIRECTORIES_ONLY
+                    isAcceptAllFileFilterUsed = false
+                }
+                if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
+                    chooser.selectedFile?.absolutePath
+                } else {
+                    null
+                }
+            }.getOrNull()
         }
         val stamp = LocalDateTime.now()
             .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"))

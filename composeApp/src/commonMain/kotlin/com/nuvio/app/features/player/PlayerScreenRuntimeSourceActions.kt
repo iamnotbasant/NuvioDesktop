@@ -1,6 +1,7 @@
 package com.nuvio.app.features.player
 
 import com.nuvio.app.core.activity.ActivityLog
+import com.nuvio.app.isDesktop
 import com.nuvio.app.core.ui.NuvioToastController
 import com.nuvio.app.features.debrid.DirectDebridPlayableResult
 import com.nuvio.app.features.debrid.DirectDebridPlaybackResolver
@@ -418,6 +419,25 @@ internal fun PlayerScreenRuntime.switchToSource(
             " from ${stream.addonName}",
         "switched in player, was at ${currentPositionMs / 1000L}s",
     )
+    if (isDesktop) {
+        runCatching {
+            DownloadsRepository.maybeAutoDownload(
+                contentType = contentType ?: parentMetaType,
+                videoId = activeVideoId ?: parentMetaId,
+                parentMetaId = parentMetaId,
+                parentMetaType = parentMetaType,
+                title = title,
+                logo = logo,
+                poster = poster,
+                background = background,
+                seasonNumber = activeSeasonNumber,
+                episodeNumber = activeEpisodeNumber,
+                episodeTitle = activeEpisodeTitle,
+                episodeThumbnail = activeEpisodeThumbnail,
+                stream = stream,
+            )
+        }
+    }
     PlayerStreamsRepository.pauseSearchForPlayback()
 }
 

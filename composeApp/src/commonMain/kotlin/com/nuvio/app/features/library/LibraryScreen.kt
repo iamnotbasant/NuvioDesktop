@@ -416,6 +416,7 @@ fun LibraryScreen(
                         LibrarySourceSwitch(
                             selectedMode = sourceMode,
                             showServers = hasServers,
+                            onDownloadsClick = onDownloadsClick,
                             onModeSelected = { mode ->
                                 sourceModeName = mode.name
                             },
@@ -780,6 +781,7 @@ private fun LazyListScope.cloudLibrarySkeletonItems() {
 private fun LibrarySourceSwitch(
     selectedMode: LibraryViewMode,
     showServers: Boolean,
+    onDownloadsClick: (() -> Unit)? = null,
     onModeSelected: (LibraryViewMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -797,6 +799,13 @@ private fun LibrarySourceSwitch(
             selected = selectedMode == LibraryViewMode.Cloud,
             onClick = { onModeSelected(LibraryViewMode.Cloud) },
         )
+        if (onDownloadsClick != null) {
+            LibraryChip(
+                label = stringResource(Res.string.compose_settings_root_downloads_title),
+                selected = false,
+                onClick = onDownloadsClick,
+            )
+        }
         if (showServers) {
             LibraryChip(
                 label = stringResource(Res.string.library_source_servers),

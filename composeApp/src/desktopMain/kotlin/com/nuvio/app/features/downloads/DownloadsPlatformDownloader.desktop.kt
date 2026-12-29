@@ -28,8 +28,14 @@ private val desktopDownloadHttpClient: HttpClient = HttpClient.newBuilder()
     .build()
 
 internal actual object DownloadsPlatformDownloader {
+    /** Default save folder: ~/Downloads/Nuvio Enhanced (visible, VLC-openable). */
     private val downloadsDir: File
-        get() = File(DesktopStorage.rootDir.resolve("downloads").also { it.createDirectories() }.toUri())
+        get() = File(File(System.getProperty("user.home").orEmpty(), "Downloads"), "Nuvio Enhanced")
+            .also { it.mkdirs() }
+
+    private fun dirFor(item: DownloadItem): File =
+        item.downloadDir?.trim()?.takeIf { it.isNotBlank() }?.let { File(it).also { dir -> dir.mkdirs() } }
+            ?: downloadsDir
 
     actual fun restoreItem(item: DownloadItem): DownloadItem =
         if (item.status == DownloadStatus.Downloading) {
@@ -49,8 +55,9 @@ internal actual object DownloadsPlatformDownloader {
         val scope = CoroutineScope(job + Dispatchers.IO)
 
         scope.launch {
-            val destination = File(downloadsDir, request.destinationFileName)
-            val tempFile = File(downloadsDir, "${request.destinationFileName}.part")
+            val dir = dirFor(request.item)
+            val destination = File(dir, request.destinationFileName)
+            val tempFile = File(dir, "${request.destinationFileName}.part")
 
             // Dropped connections are retried in place (resuming from the .part file) with backoff.
             // The retry budget resets whenever an attempt makes progress, so long downloads survive
@@ -128,10 +135,12 @@ internal actual object DownloadsPlatformDownloader {
             ?: localFileUri?.toLocalFileOrNull()?.name?.takeIf { it.isNotBlank() }
             ?: return null
         return File(downloadsDir, fileName).takeIf { it.exists() }?.toURI()?.toString()
+            ?: File(DesktopStorage.rootDir.resolve("downloads").toUri(), fileName)
+                .takeIf { it.exists() }?.toURI()?.toString()
     }
 
     actual fun openDownloadsDirectory(): Boolean {
-        val directory = downloadsDir
+        val directory = DownloadsRepository.diskSettings.value.folderPath?.let { File(it).also { d -> d.mkdirs() } } ?: downloadsDir
         val desktop = runCatching { Desktop.getDesktop() }.getOrNull()
 
         if (desktop != null && Desktop.isDesktopSupported() && desktop.isSupported(Desktop.Action.OPEN)) {

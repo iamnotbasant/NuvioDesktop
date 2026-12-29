@@ -1419,6 +1419,13 @@
     <string name="settings_playback_slow_net_preset_description">One tap for slow or unstable internet, tuned for 1080p: Custom Buffer on (1000 MB ahead, 50 MB behind, 120s read ahead) and Parallel Connections on (8 connections, 2 MB chunks).</string>
     <string name="settings_playback_slow_net_preset_apply">Apply</string>
     <string name="settings_playback_slow_net_preset_applied">Applied</string>
+    <string name="settings_disk_download">Disk Download</string>
+    <string name="settings_disk_download_mode">Save While Playing</string>
+    <string name="settings_disk_download_mode_description">Auto: direct file streams save to disk while playing, torrent and HLS/DASH stay in RAM only. RAM: never save. Disk: save every downloadable file. Tap to change.</string>
+    <string name="settings_disk_download_folder">Save Folder</string>
+    <string name="settings_disk_download_folder_description">Where saved movies go. They open in other players too. Tap to choose.</string>
+    <string name="settings_disk_download_auto_delete">Auto-Delete After</string>
+    <string name="settings_disk_download_hours">%1$dh</string>
     <string name="player_network_parallel_checking">Checking Parallel…</string>
     <string name="player_network_parallel_active">Parallel ON · %1$d connections</string>
     <string name="player_network_parallel_off">Parallel OFF</string>

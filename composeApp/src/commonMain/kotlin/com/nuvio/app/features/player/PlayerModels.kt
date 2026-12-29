@@ -2,6 +2,8 @@ package com.nuvio.app.features.player
 
 import androidx.compose.runtime.Composable
 import com.nuvio.app.core.activity.ActivityLog
+import com.nuvio.app.features.downloads.DownloadsRepository
+import com.nuvio.app.isDesktop
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.player_ios_hardware_decoder_off
 import nuvio.composeapp.generated.resources.player_android_libmpv_output_gpu_desc
@@ -104,6 +106,27 @@ object PlayerLaunchStore {
                 (if (launch.sourceAutoSelected) " (auto-picked)" else " (picked by hand)") +
                 (if (launch.sourceFromLinkCache) " (reused last link)" else ""),
         )
+        if (isDesktop) {
+            launch.stream?.let { stream ->
+                runCatching {
+                    DownloadsRepository.maybeAutoDownload(
+                        contentType = launch.contentType ?: launch.parentMetaType,
+                        videoId = launch.videoId ?: launch.parentMetaId,
+                        parentMetaId = launch.parentMetaId,
+                        parentMetaType = launch.parentMetaType,
+                        title = launch.title,
+                        logo = launch.logo,
+                        poster = launch.poster,
+                        background = launch.background,
+                        seasonNumber = launch.seasonNumber,
+                        episodeNumber = launch.episodeNumber,
+                        episodeTitle = launch.episodeTitle,
+                        episodeThumbnail = launch.episodeThumbnail,
+                        stream = stream,
+                    )
+                }
+            }
+        }
         return launchId
     }
 

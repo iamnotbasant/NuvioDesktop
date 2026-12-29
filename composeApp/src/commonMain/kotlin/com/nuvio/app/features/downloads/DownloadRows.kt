@@ -115,9 +115,10 @@ internal fun DownloadedMovieRow(
             DownloadPoster(item = item)
         },
         title = item.title,
-        subtitle = listOf(
+        subtitle = listOfNotNull(
             stringResource(Res.string.media_movie),
             formatBytes(item.sizeOnDiskBytes),
+            autoDeleteRemainingLabel(item, DownloadsClock.nowEpochMs()),
         ).joinToString(DownloadTextSeparator),
         onClick = onPlay,
         onLongClick = onOpenActions,
@@ -185,6 +186,7 @@ internal fun DownloadedEpisodeRow(
         subtitle = listOfNotNull(
             formatBytes(item.sizeOnDiskBytes),
             watchStatusText(watchStatus),
+            autoDeleteRemainingLabel(item, DownloadsClock.nowEpochMs()),
         ).joinToString(DownloadTextSeparator),
         onClick = onPlay,
         onLongClick = onOpenActions,

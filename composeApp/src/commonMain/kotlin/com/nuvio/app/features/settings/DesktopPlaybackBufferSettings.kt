@@ -21,6 +21,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import com.nuvio.app.core.activity.ActivityLog
+import com.nuvio.app.features.downloads.DiskDownloadHooks
+import com.nuvio.app.features.downloads.DiskDownloadMode
+import com.nuvio.app.features.downloads.DownloadsRepository
+import com.nuvio.app.features.downloads.MAX_AUTO_DELETE_HOURS
 import com.nuvio.app.features.player.MAX_DESKTOP_BACK_BUFFER_MB
 import com.nuvio.app.features.player.MAX_DESKTOP_FORWARD_BUFFER_MB
 import com.nuvio.app.features.player.MAX_DESKTOP_READAHEAD_SECS
@@ -167,6 +171,64 @@ internal fun DesktopPlaybackBufferSettings(
                         onValueChange = PlayerSettingsRepository::setParallelChunkSizeMb,
                     )
                 }
+            }
+        }
+
+        SettingsSection(
+            title = stringResource(Res.string.settings_disk_download),
+            isTablet = isTablet,
+        ) {
+            SettingsGroup(isTablet = isTablet) {
+                val diskSettings by remember {
+                    DownloadsRepository.ensureLoaded()
+                    DownloadsRepository.diskSettings
+                }.collectAsStateWithLifecycle()
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.settings_disk_download_mode),
+                    description = stringResource(Res.string.settings_disk_download_mode_description),
+                    isTablet = isTablet,
+                    trailingContent = {
+                        Text(
+                            text = diskSettings.mode.name,
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    },
+                    onClick = {
+                        val next = when (diskSettings.mode) {
+                            DiskDownloadMode.Auto -> DiskDownloadMode.Ram
+                            DiskDownloadMode.Ram -> DiskDownloadMode.Disk
+                            DiskDownloadMode.Disk -> DiskDownloadMode.Auto
+                        }
+                        DownloadsRepository.setDiskDownloadMode(next)
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsNavigationRow(
+                    title = stringResource(Res.string.settings_disk_download_folder),
+                    description = diskSettings.folderPath
+                        ?: DiskDownloadHooks.defaultFolderHook?.invoke()
+                        ?: stringResource(Res.string.settings_disk_download_folder_description),
+                    isTablet = isTablet,
+                    onClick = {
+                        DiskDownloadHooks.pickFolderHook?.invoke()?.let { folder ->
+                            DownloadsRepository.setDiskDownloadFolder(folder)
+                        }
+                    },
+                )
+                SettingsGroupDivider(isTablet = isTablet)
+                SettingsSliderRow(
+                    title = stringResource(Res.string.settings_disk_download_auto_delete),
+                    value = diskSettings.autoDeleteHours.coerceIn(1, MAX_AUTO_DELETE_HOURS),
+                    valueText = { hours ->
+                        stringResource(Res.string.settings_disk_download_hours, hours)
+                    },
+                    valueRange = 1..MAX_AUTO_DELETE_HOURS,
+                    step = 1,
+                    isTablet = isTablet,
+                    onValueChange = DownloadsRepository::setAutoDeleteHours,
+                )
             }
         }
 
