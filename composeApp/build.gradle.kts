@@ -481,7 +481,14 @@ val desktopReleaseVersionCode = (
     ?.takeIf { it.isNotBlank() }
     ?.toIntOrNull()
     ?: 1
-val desktopReleasePackageVersion = jpackageCompatibleVersion(desktopReleaseVersionName)
+// The display version counts user-requested changes (0.0.4 = four changes),
+// so it restarted below the old 0.1.56-beta scheme. The installer version
+// must only ever rise or Windows refuses the upgrade, so it is derived
+// from the ever-increasing version code instead: code 57 -> 2.57.0, which
+// is above the 1.1.56 the old scheme produced. MSI fields cap the minor
+// at 255, hence the carry into the major.
+val desktopReleasePackageVersion =
+    "${2 + desktopReleaseVersionCode / 256}.${desktopReleaseVersionCode % 256}.0"
 // Nuvio Enhanced installs side by side with the original Nuvio, so it needs its
 // own MSI upgrade identity instead of the original app's.
 val windowsMsiUpgradeUuid = "b99b02ff-2711-4adc-b060-08aa7191f97b"

@@ -43,6 +43,15 @@ class VersionUtilsTest {
     }
 
     @Test
+    fun `change count version is newer than old beta scheme`() {
+        assertTrue(VersionUtils.isRemoteNewer("v0.0.4", "0.1.56-beta"))
+        assertTrue(VersionUtils.isRemoteNewerLegacy("v0.0.4", "0.1.56-beta"))
+        assertFalse(VersionUtils.isRemoteNewer("v0.1.56-beta", "0.0.4"))
+        assertTrue(VersionUtils.isRemoteNewer("v0.0.5", "0.0.4"))
+        assertTrue(VersionUtils.isRemoteNewer("v0.1.6", "0.0.9"))
+    }
+
+    @Test
     fun `current beta naming is recognized as prerelease`() {
         assertTrue(VersionUtils.isPrerelease("0.8.12-beta"))
     }

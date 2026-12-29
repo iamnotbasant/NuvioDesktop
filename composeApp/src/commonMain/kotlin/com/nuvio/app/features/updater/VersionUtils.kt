@@ -73,12 +73,42 @@ internal object VersionUtils {
     fun isRemoteNewer(remote: String?, local: String?): Boolean {
         val remoteVersion = parse(remote) ?: return false
         val localVersion = parse(local) ?: return false
+        changeCountTransition(remoteVersion, localVersion)?.let { return it }
         return remoteVersion > localVersion
+    }
+
+    /**
+     * Nuvio Enhanced restarted its display version as a change count
+     * (0.0.4 = four requested changes) after 0.1.56-beta, so a plain
+     * numeric compare would call the new scheme older. A change-count
+     * release (0.0.x, no suffix) is newer than any old beta build, and an
+     * old beta is never newer than a change-count build.
+     */
+    private fun changeCountTransition(
+        remote: SemanticVersion,
+        local: SemanticVersion,
+    ): Boolean? {
+        val remoteIsChangeCount = remote.major == 0L && remote.minor == 0L &&
+            remote.prerelease.isEmpty()
+        val localIsChangeCount = local.major == 0L && local.minor == 0L &&
+            local.prerelease.isEmpty()
+        val remoteIsOldBeta = remote.prerelease.isNotEmpty()
+        val localIsOldBeta = local.prerelease.isNotEmpty()
+        return when {
+            remoteIsChangeCount && localIsOldBeta -> true
+            remoteIsOldBeta && localIsChangeCount -> false
+            else -> null
+        }
     }
 
     // Desktop historically compares numeric version components and falls back to
     // treating a changed, non-empty release label as a new release.
     fun isRemoteNewerLegacy(remote: String?, local: String?): Boolean {
+        val remoteVersion = parse(remote)
+        val localVersion = parse(local)
+        if (remoteVersion != null && localVersion != null) {
+            changeCountTransition(remoteVersion, localVersion)?.let { return it }
+        }
         val remoteParts = parseLegacyVersionParts(remote)
         val localParts = parseLegacyVersionParts(local)
 
