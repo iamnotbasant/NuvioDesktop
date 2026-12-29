@@ -3,6 +3,7 @@ package com.nuvio.app.features.updater
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import com.nuvio.app.core.activity.ActivityLog
 import com.nuvio.app.core.build.AppFeaturePolicy
 import com.nuvio.app.core.i18n.localizedByteUnit
 import com.nuvio.app.core.ui.NuvioToastController
@@ -28,6 +29,7 @@ data class AppUpdate(
     val assetName: String,
     val assetUrl: String,
     val assetSizeBytes: Long?,
+    val assetSha256: String? = null,
 )
 
 data class AppUpdaterUiState(
@@ -42,6 +44,10 @@ data class AppUpdaterUiState(
     val showInstallPermissionDialog: Boolean = false,
     val errorMessage: String? = null,
     val isDebugTest: Boolean = false,
+    /** One-time "naya version lag gaya" note after a silent install. */
+    val whatsNew: AppUpdate? = null,
+    /** Verified update downloaded; installs silently when the app closes. */
+    val silentUpdateStagedTag: String? = null,
 )
 
 class AppUpdaterController internal constructor(
@@ -79,7 +85,53 @@ class AppUpdaterController internal constructor(
             return
         }
         autoCheckStarted = true
+        handlePendingSilentUpdate()
         checkForUpdates(force = false, showNoUpdateFeedback = false)
+    }
+
+    /**
+     * A staged silent update from a previous session: if its version is now
+     * installed, show the one-time what's-new note; if it is still newer
+     * (app was killed, install failed), re-arm install-on-close quietly.
+     */
+    private fun handlePendingSilentUpdate() {
+        if (!AppUpdaterPlatform.supportsSilentAutoUpdate) return
+        val pending = AppUpdaterPlatform.pendingSilentUpdate() ?: return
+        val stillNewer = VersionUtils.isRemoteNewer(pending.tag, AppUpdaterPlatform.currentVersionName)
+        if (!stillNewer) {
+            ActivityLog.log("Update", "Silent update ${pending.tag} lag gaya, what's-new note dikhaya")
+            AppUpdaterPlatform.clearPendingSilentUpdate(deleteFile = true)
+            _uiState.update { state ->
+                state.copy(
+                    whatsNew = AppUpdate(
+                        tag = pending.tag,
+                        title = "Nuvio Enhanced ${pending.tag.removePrefix("v")}",
+                        notes = pending.notes,
+                        releaseUrl = null,
+                        assetName = "",
+                        assetUrl = "",
+                        assetSizeBytes = null,
+                    ),
+                )
+            }
+            return
+        }
+        if (!preferences.autoUpdate.value) {
+            ActivityLog.log("Update", "Pending silent update ${pending.tag} hai par Auto update OFF hai, install nahi hoga")
+            return
+        }
+        AppUpdaterPlatform.stageSilentUpdate(pending.path, pending.tag, pending.notes)
+            .onSuccess {
+                ActivityLog.log("Update", "Pending silent update ${pending.tag} phir se taiyaar, app band hone par lagega")
+                _uiState.update { it.copy(silentUpdateStagedTag = pending.tag) }
+            }
+            .onFailure { error ->
+                ActivityLog.log("Update", "Pending silent update ${pending.tag} taiyaar nahi hua: ${error.message}; purani app chalti rahegi, agli baar phir try")
+            }
+    }
+
+    fun dismissWhatsNew() {
+        _uiState.update { it.copy(whatsNew = null) }
     }
 
     fun checkForUpdates(force: Boolean, showNoUpdateFeedback: Boolean) {
@@ -117,7 +169,18 @@ class AppUpdaterController internal constructor(
                     VersionUtils.isRemoteNewer(update.tag, AppUpdaterPlatform.currentVersionName)
                 }
                 val ignored = ignoredTag != null && ignoredTag == update.tag
-                val shouldShowDialog = remoteNewer && (force || !ignored)
+                val silent = remoteNewer && !ignored &&
+                    AppUpdaterPlatform.supportsSilentAutoUpdate && preferences.autoUpdate.value
+                ActivityLog.log(
+                    "Update",
+                    "Update check: current ${AppUpdaterPlatform.currentVersionName}, latest ${update.tag}, " +
+                        when {
+                            !remoteNewer -> "naya version nahi hai"
+                            silent -> "background me download hoga, app band hone par lagega"
+                            else -> "user ko bataya jayega (Auto update OFF ya silent supported nahi)"
+                        },
+                )
+                val shouldShowDialog = remoteNewer && (force || (!ignored && !silent))
 
                 _uiState.update { state ->
                     state.copy(
@@ -138,7 +201,13 @@ class AppUpdaterController internal constructor(
                 if (showNoUpdateFeedback && !remoteNewer) {
                     NuvioToastController.show(noUpdateMessage(channel))
                 }
+                if (silent && _uiState.value.silentUpdateStagedTag != update.tag) {
+                    downloadSilently(update)
+                }
             }.onFailure { error ->
+                if (!force) {
+                    ActivityLog.log("Update", "Update check fail (${error.message}); chup-chaap agli baar phir try hoga")
+                }
                 _uiState.update { state ->
                     state.copy(
                         isChecking = false,
@@ -191,6 +260,55 @@ class AppUpdaterController internal constructor(
         dismissDialog()
     }
 
+    /** Background download: no banner, no dialog, playback untouched. */
+    private fun downloadSilently(update: AppUpdate) {
+        if (_uiState.value.isDownloading) return
+        downloadJob?.cancel()
+        _uiState.update { it.copy(isDownloading = true, showDialog = false) }
+        downloadJob = scope.launch {
+            ActivityLog.log("Update", "Silent download shuru: ${update.assetName} (${update.tag})")
+            var lastLoggedPercent = -1
+            val result = AppUpdaterPlatform.downloadUpdateAsset(
+                assetUrl = update.assetUrl,
+                assetName = update.assetName,
+                expectedSizeBytes = update.assetSizeBytes,
+                expectedSha256 = update.assetSha256,
+            ) { downloadedBytes, totalBytes ->
+                val percent = if (totalBytes != null && totalBytes > 0L) {
+                    (downloadedBytes * 100 / totalBytes).toInt()
+                } else {
+                    -1
+                }
+                if (percent >= 0 && percent / 25 != lastLoggedPercent / 25) {
+                    lastLoggedPercent = percent
+                    ActivityLog.log("Update", "Silent download $percent% (${update.tag})")
+                }
+            }
+            result.onSuccess { path ->
+                ActivityLog.log("Update", "Silent download poora aur verify ho gaya: ${update.assetName}")
+                AppUpdaterPlatform.stageSilentUpdate(path, update.tag, update.notes)
+                    .onSuccess {
+                        ActivityLog.log("Update", "Update ${update.tag} taiyaar hai, app band hote hi chup-chaap lag jayega")
+                        _uiState.update {
+                            it.copy(
+                                isDownloading = false,
+                                downloadedUpdatePath = path,
+                                silentUpdateStagedTag = update.tag,
+                                showDialog = false,
+                            )
+                        }
+                    }
+                    .onFailure { error ->
+                        ActivityLog.log("Update", "Silent update stage fail: ${error.message}; purani app chalti rahegi, agli baar phir try")
+                    }
+            }.onFailure { error ->
+                // Slow/no net or bad file: stay quiet, retry next launch.
+                ActivityLog.log("Update", "Silent download ruk gaya (${error.message}); aadha file install nahi hoga, agli baar phir try")
+                _uiState.update { it.copy(isDownloading = false, downloadProgress = null) }
+            }
+        }
+    }
+
     fun downloadUpdate() {
         if (_uiState.value.isDownloading) return
         val update = _uiState.value.update ?: return
@@ -216,6 +334,8 @@ class AppUpdaterController internal constructor(
             val result = AppUpdaterPlatform.downloadUpdateAsset(
                 assetUrl = update.assetUrl,
                 assetName = update.assetName,
+                expectedSizeBytes = update.assetSizeBytes,
+                expectedSha256 = update.assetSha256,
             ) { downloadedBytes, totalBytes ->
                 downloadContext.ensureActive()
                 val progress = if (totalBytes != null && totalBytes > 0L) {

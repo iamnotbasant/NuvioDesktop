@@ -14,7 +14,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import com.nuvio.app.core.build.AppVersionPolicy
+import com.nuvio.app.features.updater.AppUpdaterPlatform
+import com.nuvio.app.features.updater.UpdatePreferences
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.about_licenses_attributions_subtitle
 import nuvio.composeapp.generated.resources.about_supporters_contributors_subtitle
@@ -29,6 +33,8 @@ import nuvio.composeapp.generated.resources.compose_settings_page_supporters_con
 import nuvio.composeapp.generated.resources.compose_settings_root_about_section
 import nuvio.composeapp.generated.resources.compose_settings_root_check_updates_description
 import nuvio.composeapp.generated.resources.compose_settings_root_check_updates_title
+import nuvio.composeapp.generated.resources.updates_auto_update_description
+import nuvio.composeapp.generated.resources.updates_auto_update_title
 import nuvio.composeapp.generated.resources.compose_settings_root_privacy_policy_description
 import nuvio.composeapp.generated.resources.updates_debug_test_description
 import nuvio.composeapp.generated.resources.updates_debug_test_title
@@ -78,6 +84,17 @@ internal fun LazyListScope.aboutSettingsContent(
                 )
                 if (onCheckForUpdatesClick != null) {
                     SettingsGroupDivider(isTablet = isTablet)
+                    if (AppUpdaterPlatform.supportsSilentAutoUpdate) {
+                        val autoUpdate by UpdatePreferences.shared.autoUpdate.collectAsState()
+                        SettingsSwitchRow(
+                            title = stringResource(Res.string.updates_auto_update_title),
+                            description = stringResource(Res.string.updates_auto_update_description),
+                            checked = autoUpdate,
+                            isTablet = isTablet,
+                            onCheckedChange = UpdatePreferences.shared::setAutoUpdate,
+                        )
+                        SettingsGroupDivider(isTablet = isTablet)
+                    }
                     UpdateChannelSettingsRow(isTablet = isTablet)
                     SettingsGroupDivider(isTablet = isTablet)
                     SettingsNavigationRow(
@@ -136,30 +153,27 @@ internal fun LazyListScope.settingsFooterContent(isTablet: Boolean) {
                 text = stringResource(
                     Res.string.compose_about_version_format,
                     AppVersionPolicy.displayVersionName,
-                    AppVersionPolicy.displayVersionCode,
                 ),
                 modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            AppVersionPolicy.basedOnVersionName?.let { basedOnVersionName ->
-                Text(
-                    text = stringResource(
-                        Res.string.compose_about_based_on_version_format,
-                        basedOnVersionName,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                )
-            }
+            // One small light credit line; full attribution lives in
+            // Licenses & Attribution so the footer stays saaf.
             Text(
-                text = stringResource(Res.string.compose_about_upstream_credit),
-                modifier = Modifier.fillMaxWidth(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = listOfNotNull(
+                    AppVersionPolicy.basedOnVersionName?.let { basedOnVersionName ->
+                        stringResource(
+                            Res.string.compose_about_based_on_version_format,
+                            basedOnVersionName,
+                        )
+                    },
+                    stringResource(Res.string.compose_about_upstream_credit),
+                ).joinToString(" · "),
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                 textAlign = TextAlign.Center,
             )
         }

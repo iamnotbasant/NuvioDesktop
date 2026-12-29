@@ -6,11 +6,22 @@ import kotlin.test.Test
 
 class VersionUtilsTest {
     @Test
-    fun `fresh start 0_0_1 is newer than pre-reset 0_0_4`() {
-        assertTrue(VersionUtils.isRemoteNewer("v0.0.1", "0.0.4"))
-        assertTrue(VersionUtils.isRemoteNewerLegacy("v0.0.1", "0.0.4"))
-        assertFalse(VersionUtils.isRemoteNewer("v0.0.4", "0.0.1"))
+    fun `change count versions compare plainly after fresh start`() {
+        // Regression: an earlier reset special-case blocked 0.0.5-0.0.9 for
+        // anyone on 0.0.1-0.0.3, so the app said "latest version" wrongly.
+        assertTrue(VersionUtils.isRemoteNewer("v0.0.7", "0.0.1"))
+        assertTrue(VersionUtils.isRemoteNewerLegacy("v0.0.7", "0.0.1"))
+        assertTrue(VersionUtils.isRemoteNewer("v0.0.9", "0.0.1"))
+        assertTrue(VersionUtils.isRemoteNewer("v0.0.8", "0.0.7"))
         assertTrue(VersionUtils.isRemoteNewer("v0.0.2", "0.0.1"))
+        // Pre-reset 0.0.4 is never newer than a later change-count build,
+        // and the updater only considers the newest published release.
+        assertFalse(VersionUtils.isRemoteNewer("v0.0.4", "0.0.7"))
+        assertFalse(VersionUtils.isRemoteNewerLegacy("v0.0.4", "0.0.7"))
+        // Equal is not an update; downgrade never installs.
+        assertFalse(VersionUtils.isRemoteNewer("v0.0.9", "0.0.9"))
+        assertFalse(VersionUtils.isRemoteNewer("v0.0.7", "0.0.9"))
+        assertFalse(VersionUtils.isRemoteNewerLegacy("v0.0.1", "0.0.9"))
     }
 
     @Test

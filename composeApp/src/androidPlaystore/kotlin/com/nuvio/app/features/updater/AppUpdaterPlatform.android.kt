@@ -33,6 +33,8 @@ actual object AppUpdaterPlatform {
     actual suspend fun downloadUpdateAsset(
         assetUrl: String,
         assetName: String,
+        expectedSizeBytes: Long?,
+        expectedSha256: String?,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     ): Result<String> = Result.failure(IllegalStateException(getString(Res.string.updates_not_available)))
 
@@ -48,4 +50,17 @@ actual object AppUpdaterPlatform {
 
     actual fun installDownloadedUpdate(path: String): Result<Unit> =
         Result.failure(IllegalStateException(runBlocking { getString(Res.string.updates_not_available) }))
+
+    actual val supportsSilentAutoUpdate: Boolean = false
+
+    actual fun getAutoUpdateEnabled(): Boolean? = null
+
+    actual fun setAutoUpdateEnabled(enabled: Boolean) = Unit
+
+    actual fun stageSilentUpdate(path: String, tag: String, notes: String): Result<Unit> =
+        Result.failure(UnsupportedOperationException("Silent auto-update is not supported on this platform."))
+
+    actual fun pendingSilentUpdate(): PendingSilentUpdate? = null
+
+    actual fun clearPendingSilentUpdate(deleteFile: Boolean) = Unit
 }

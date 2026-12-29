@@ -15,6 +15,12 @@ data class AppUpdateAssetSelector(
     val fallbackNameFragments: List<String> = emptyList(),
 )
 
+data class PendingSilentUpdate(
+    val tag: String,
+    val notes: String,
+    val path: String,
+)
+
 expect object AppUpdaterPlatform {
     val isSupported: Boolean
     val isDebugBuild: Boolean
@@ -36,11 +42,28 @@ expect object AppUpdaterPlatform {
 
     fun setUpdateChannel(channel: String)
 
+    /** True when this platform can download in the background and install
+     * silently when the app closes (Windows MSI). */
+    val supportsSilentAutoUpdate: Boolean
+
+    fun getAutoUpdateEnabled(): Boolean?
+
+    fun setAutoUpdateEnabled(enabled: Boolean)
+
+    /** Persist a verified downloaded update and arm install-on-close. */
+    fun stageSilentUpdate(path: String, tag: String, notes: String): Result<Unit>
+
+    fun pendingSilentUpdate(): PendingSilentUpdate?
+
+    fun clearPendingSilentUpdate(deleteFile: Boolean)
+
     fun deleteDownloadedUpdate(path: String)
 
     suspend fun downloadUpdateAsset(
         assetUrl: String,
         assetName: String,
+        expectedSizeBytes: Long? = null,
+        expectedSha256: String? = null,
         onProgress: (downloadedBytes: Long, totalBytes: Long?) -> Unit,
     ): Result<String>
 

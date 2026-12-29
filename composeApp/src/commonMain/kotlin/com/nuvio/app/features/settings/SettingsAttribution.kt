@@ -57,30 +57,25 @@ internal fun SettingsAttribution(
             text = stringResource(
                 Res.string.compose_about_version_format,
                 AppVersionPolicy.displayVersionName,
-                AppVersionPolicy.displayVersionCode,
             ),
             modifier = Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        AppVersionPolicy.basedOnVersionName?.let { basedOnVersionName ->
-            Text(
-                text = stringResource(
-                    Res.string.compose_about_based_on_version_format,
-                    basedOnVersionName,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-        }
         Text(
-            text = stringResource(Res.string.compose_about_upstream_credit),
-            modifier = Modifier.fillMaxWidth(),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            text = listOfNotNull(
+                AppVersionPolicy.basedOnVersionName?.let { basedOnVersionName ->
+                    stringResource(
+                        Res.string.compose_about_based_on_version_format,
+                        basedOnVersionName,
+                    )
+                },
+                stringResource(Res.string.compose_about_upstream_credit),
+            ).joinToString(" · "),
+            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
             textAlign = TextAlign.Center,
         )
     }

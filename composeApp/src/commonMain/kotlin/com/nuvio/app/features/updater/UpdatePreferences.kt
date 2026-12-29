@@ -20,6 +20,15 @@ internal class UpdatePreferences(versionName: String = AppUpdaterPlatform.curren
         }
     }
 
+    private val _autoUpdate = MutableStateFlow(AppUpdaterPlatform.getAutoUpdateEnabled() ?: true)
+    val autoUpdate = _autoUpdate.asStateFlow()
+
+    fun setAutoUpdate(enabled: Boolean) {
+        if (_autoUpdate.value == enabled) return
+        AppUpdaterPlatform.setAutoUpdateEnabled(enabled)
+        _autoUpdate.value = enabled
+    }
+
     fun setChannel(channel: UpdateChannel) {
         val selectedChannel = if (singleChannel) UpdateChannel.ALL_RELEASES else channel
         if (_channel.value == selectedChannel) return

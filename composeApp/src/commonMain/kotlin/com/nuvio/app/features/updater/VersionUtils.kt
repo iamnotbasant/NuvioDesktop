@@ -90,20 +90,20 @@ internal object VersionUtils {
     ): Boolean? {
         val remoteIsChangeCount = remote.major == 0L && remote.minor == 0L &&
             remote.prerelease.isEmpty()
-        val localIsChangeCount = local.major == 0L && local.minor == 0L &&
-            local.prerelease.isEmpty()
         val remoteIsOldBeta = remote.prerelease.isNotEmpty()
         val localIsOldBeta = local.prerelease.isNotEmpty()
+        // NOTE: the 29 Dec 2026 fresh start reset the display version to
+        // 0.0.1 after a pre-reset 0.0.4. An earlier special case here tried
+        // to keep that one pre-reset release from being offered again, but
+        // it also blocked every later release (0.0.5-0.0.9) for anyone on
+        // 0.0.1-0.0.3, so the app wrongly said "latest version". It is gone:
+        // change-count versions compare plainly (0.0.1 < 0.0.7 < 0.0.9),
+        // and the pre-reset 0.0.4 can never be offered because the updater
+        // only ever considers the newest published release, which is far
+        // past it. Only the old-beta transition still needs a rule.
         return when {
-            // Fresh start 29 Dec 2026: display version reset to 0.0.1 after
-            // 0.0.4; that one release is newer than the pre-reset builds.
-            remote.major == 0L && remote.minor == 0L && remote.patch == 1L &&
-                localIsChangeCount && local.patch in 4L..9L -> true
-            remoteIsChangeCount && remote.patch in 4L..9L &&
-                local.major == 0L && local.minor == 0L && local.patch in 1L..3L &&
-                local.prerelease.isEmpty() -> false
             remoteIsChangeCount && localIsOldBeta -> true
-            remoteIsOldBeta && localIsChangeCount -> false
+            remoteIsOldBeta && local.major == 0L && local.minor == 0L && local.prerelease.isEmpty() -> false
             else -> null
         }
     }
@@ -114,7 +114,9 @@ internal object VersionUtils {
         val remoteVersion = parse(remote)
         val localVersion = parse(local)
         if (remoteVersion != null && localVersion != null) {
-            changeCountTransition(remoteVersion, localVersion)?.let { return it }
+            // Parseable versions always use the strict comparison; the
+            // loose label fallback below is only for unparseable labels.
+            return isRemoteNewer(remote, local)
         }
         val remoteParts = parseLegacyVersionParts(remote)
         val localParts = parseLegacyVersionParts(local)
