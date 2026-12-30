@@ -13,6 +13,8 @@ class VersionUtilsTest {
         assertTrue(VersionUtils.isRemoteNewerLegacy("v0.0.7", "0.0.1"))
         assertTrue(VersionUtils.isRemoteNewer("v0.0.9", "0.0.1"))
         assertTrue(VersionUtils.isRemoteNewer("v0.0.8", "0.0.7"))
+        // Tens carry: 0.0.9 + 1 change = 0.1.0, silent update must see it.
+        assertTrue(VersionUtils.isRemoteNewer("v0.1.0", "0.0.9"))
         assertTrue(VersionUtils.isRemoteNewer("v0.0.2", "0.0.1"))
         // Pre-reset 0.0.4 is never newer than a later change-count build,
         // and the updater only considers the newest published release.

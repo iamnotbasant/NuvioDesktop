@@ -28,6 +28,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.nuvio.app.core.build.AppVersionPolicy
 import com.nuvio.app.core.ui.NuvioAsyncImage as AsyncImage
 import com.nuvio.app.core.ui.NuvioScreen
 import com.nuvio.app.core.ui.NuvioScreenHeader
@@ -113,6 +114,21 @@ private fun LicensesAttributionsBody(
             LicenseRow(
                 item = appLicenseItem(),
                 isTablet = isTablet,
+            )
+            // Upstream credit lives here (About > Licenses & Attribution),
+            // not in the settings footer.
+            Text(
+                text = listOfNotNull(
+                    AppVersionPolicy.basedOnVersionName?.let { basedOnVersionName ->
+                        stringResource(
+                            Res.string.compose_about_based_on_version_format,
+                            basedOnVersionName,
+                        )
+                    },
+                    stringResource(Res.string.compose_about_upstream_credit),
+                ).joinToString(" \u00b7 "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 

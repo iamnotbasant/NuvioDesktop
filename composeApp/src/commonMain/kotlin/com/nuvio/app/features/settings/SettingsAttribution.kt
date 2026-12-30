@@ -14,10 +14,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.nuvio.app.core.build.AppVersionPolicy
 import nuvio.composeapp.generated.resources.Res
-import nuvio.composeapp.generated.resources.compose_about_based_on_version_format
 import nuvio.composeapp.generated.resources.compose_about_app_name
 import nuvio.composeapp.generated.resources.compose_about_made_for_basant
-import nuvio.composeapp.generated.resources.compose_about_upstream_credit
 import nuvio.composeapp.generated.resources.compose_about_version_format
 import org.jetbrains.compose.resources.stringResource
 
@@ -61,21 +59,6 @@ internal fun SettingsAttribution(
             modifier = Modifier.fillMaxWidth(),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-        )
-        Text(
-            text = listOfNotNull(
-                AppVersionPolicy.basedOnVersionName?.let { basedOnVersionName ->
-                    stringResource(
-                        Res.string.compose_about_based_on_version_format,
-                        basedOnVersionName,
-                    )
-                },
-                stringResource(Res.string.compose_about_upstream_credit),
-            ).joinToString(" · "),
-            modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
             textAlign = TextAlign.Center,
         )
     }

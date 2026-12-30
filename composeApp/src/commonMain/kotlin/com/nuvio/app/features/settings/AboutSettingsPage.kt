@@ -22,10 +22,8 @@ import com.nuvio.app.features.updater.UpdatePreferences
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.about_licenses_attributions_subtitle
 import nuvio.composeapp.generated.resources.about_supporters_contributors_subtitle
-import nuvio.composeapp.generated.resources.compose_about_based_on_version_format
 import nuvio.composeapp.generated.resources.compose_about_app_name
 import nuvio.composeapp.generated.resources.compose_about_made_for_basant
-import nuvio.composeapp.generated.resources.compose_about_upstream_credit
 import nuvio.composeapp.generated.resources.compose_about_version_format
 import nuvio.composeapp.generated.resources.compose_settings_page_licenses_attributions
 import nuvio.composeapp.generated.resources.compose_settings_page_privacy_policy
@@ -157,23 +155,6 @@ internal fun LazyListScope.settingsFooterContent(isTablet: Boolean) {
                 modifier = Modifier.fillMaxWidth(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
-            // One small light credit line; full attribution lives in
-            // Licenses & Attribution so the footer stays saaf.
-            Text(
-                text = listOfNotNull(
-                    AppVersionPolicy.basedOnVersionName?.let { basedOnVersionName ->
-                        stringResource(
-                            Res.string.compose_about_based_on_version_format,
-                            basedOnVersionName,
-                        )
-                    },
-                    stringResource(Res.string.compose_about_upstream_credit),
-                ).joinToString(" · "),
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                 textAlign = TextAlign.Center,
             )
         }
